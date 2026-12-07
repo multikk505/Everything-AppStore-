@@ -44,21 +44,29 @@ Aplikacja wielofunkcyjna na iOS napisana w SwiftUI — **wszystko w jednej aplik
 
 ## Struktura projektu
 
+Cały kod aplikacji jest w **jednym pliku** — łatwo go przeglądać i edytować na iPadzie:
+
 ```
 Everything.swiftpm/
 ├── Package.swift              # manifest aplikacji (Swift Playgrounds / Xcode)
 └── Sources/
     └── EverythingApp/
-        ├── EverythingApp.swift  # punkt wejścia @main
-        ├── Shared.swift         # zapis danych (UserDefaults), wspólne style
-        ├── HomeView.swift       # ekran główny — siatka mini-aplikacji
-        └── ...                  # jeden plik na każdą mini-aplikację
+        └── EverythingApp.swift  # CAŁA aplikacja: @main + ekran główny + 15 mini-aplikacji
 ```
+
+Kod w pliku jest podzielony sekcjami `// MARK: -`, więc łatwo znaleźć każdą mini-aplikację.
 
 ## Jak dodać własną mini-aplikację
 
-1. Dodaj nowy plik z widokiem SwiftUI, np. `MojaApka.swift`.
-2. W `HomeView.swift` dopisz do listy `apps`:
+1. Na końcu pliku `EverythingApp.swift` dodaj nowy widok SwiftUI, np.:
+   ```swift
+   struct MojaApkaView: View {
+       var body: some View {
+           Text("Cześć!")
+       }
+   }
+   ```
+2. W sekcji `HomeView` (lista `apps`) dopisz:
    ```swift
    AppEntry(id: "moja", name: "Moja Apka", icon: "star.fill",
             color: .mint, category: .tools, destination: AnyView(MojaApkaView()))
