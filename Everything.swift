@@ -1,5 +1,5 @@
 // Everything — cała aplikacja w jednym pliku (SwiftUI)
-// Projekt: Everything.swiftpm | Działa w Swift Playgrounds na iPadzie i w Xcode.
+// Wklej całą zawartość tego pliku do projektu App w Swift Playgrounds (iPad) lub Xcode.
 
 import SwiftUI
 import UIKit

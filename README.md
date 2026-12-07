@@ -1,6 +1,6 @@
 # Everything 🌟
 
-Aplikacja wielofunkcyjna na iOS napisana w SwiftUI — **wszystko w jednej aplikacji**. Projekt jest w formacie `.swiftpm`, więc działa w **Swift Playgrounds na iPadzie** (bez Maca), a w przyszłości otworzysz go bezpośrednio w **Xcode**.
+Aplikacja wielofunkcyjna na iOS napisana w SwiftUI — **wszystko w jednej aplikacji**, a cały kod w **jednym pliku**: `Everything.swift`.
 
 ## Zawarte mini-aplikacje (15)
 
@@ -27,38 +27,25 @@ Aplikacja wielofunkcyjna na iOS napisana w SwiftUI — **wszystko w jednej aplik
 | 🎲 Kostka | rzut 1–5 kostkami z animacją, suma oczek |
 | 🪙 Moneta | rzut monetą orzeł/reszka z animacją i statystykami |
 
-## Jak otworzyć w Swift Playgrounds (iPad)
+## Jak uruchomić w Swift Playgrounds (iPad) — 2 minuty
 
-1. Na GitHubie kliknij **Code → Download ZIP**.
-2. Rozpakuj plik w aplikacji **Pliki** na iPadzie.
-3. W aplikacji **Pliki** kliknij folder **Everything.swiftpm** — otworzy się w Swift Playgrounds.
-   (Alternatywnie przenieś folder do iCloud → *Swift Playgrounds*, i otwórz z listy projektów.)
-4. Kliknij ▶︎, aby uruchomić aplikację.
+1. W Swift Playgrounds kliknij **+ → App** i nazwij projekt np. „Everything”.
+2. Na iPadzie: otwórz `Everything.swift` z tego repo (GitHub → Code → Download ZIP → aplikacja Pliki), **skopiuj całą jego zawartość**.
+3. W projekcie otwórz plik z napisem `@main` (np. `MyApp.swift`), **usuń całą jego treść** i **wklej** skopiowany kod.
+4. Usuń plik `ContentView.swift` (zawierał przykładowy ekran).
+5. Kliknij ▶︎ — gotowe.
 
-## Jak przejść na Xcode w przyszłości
+> Dlaczego tak? Swift Playgrounds zawsze tworzy własny szkielet projektu (m.in. `Package.swift`) i nie da się go obejść — ale **cały kod aplikacji jest i pozostaje w jednym pliku**, który wklejasz.
 
-1. Pobierz repo (ZIP lub `git clone`) na Maca.
-2. W Xcode wybierz **File → Open…** i wskaż plik `Everything.swiftpm/Package.swift` (lub sam folder).
-3. W ustawieniach podpisu (Signing & Capabilities) wybierz swój **Team** i zmień `bundleIdentifier` w `Package.swift`, jeśli chcesz.
-4. To wszystko — kod jest zwykłym projektem SwiftUI i buduje się jak każda inna aplikacja na App Store.
+## Jak uruchomić w Xcode (w przyszłości)
 
-## Struktura projektu
-
-Cały kod aplikacji jest w **jednym pliku** — łatwo go przeglądać i edytować na iPadzie:
-
-```
-Everything.swiftpm/
-├── Package.swift              # manifest aplikacji (Swift Playgrounds / Xcode)
-└── Sources/
-    └── EverythingApp/
-        └── EverythingApp.swift  # CAŁA aplikacja: @main + ekran główny + 15 mini-aplikacji
-```
-
-Kod w pliku jest podzielony sekcjami `// MARK: -`, więc łatwo znaleźć każdą mini-aplikację.
+1. Xcode: **File → New → Project → iOS → App** (interfejs: SwiftUI).
+2. Zastąp treść pliku z `@main` (np. `TwojaAplikacjaApp.swift`) zawartością `Everything.swift`.
+3. Usuń `ContentView.swift`. Build i run. Podpisz własnym Teamem, gdy będziesz wrzucać do App Store.
 
 ## Jak dodać własną mini-aplikację
 
-1. Na końcu pliku `EverythingApp.swift` dodaj nowy widok SwiftUI, np.:
+1. Na końcu `Everything.swift` dodaj widok SwiftUI, np.:
    ```swift
    struct MojaApkaView: View {
        var body: some View {
@@ -71,4 +58,5 @@ Kod w pliku jest podzielony sekcjami `// MARK: -`, więc łatwo znaleźć każd�
    AppEntry(id: "moja", name: "Moja Apka", icon: "star.fill",
             color: .mint, category: .tools, destination: AnyView(MojaApkaView()))
    ```
-Gotowe — pojawi się na ekranie głównym i w wyszukiwarce.
+
+Kod w pliku jest podzielony sekcjami `// MARK: -`, więc łatwo znaleźć każdą mini-aplikację.
