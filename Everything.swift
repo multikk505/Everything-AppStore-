@@ -543,7 +543,7 @@ private struct AnalogClock: View {
         let components = Calendar.current.dateComponents([.hour, .minute, .second], from: date)
         let second = Double(components.second ?? 0)
         let minute = Double(components.minute ?? 0) + second / 60
-        let hour = Double(components.hour ?? 0) % 12 + minute / 60
+        let hour = Double(components.hour ?? 0).truncatingRemainder(dividingBy: 12) + minute / 60
 
         drawHand(&context, center: center, radius: radius * 0.5, fraction: hour / 12, lineWidth: 6, color: .primary)
         drawHand(&context, center: center, radius: radius * 0.75, fraction: minute / 60, lineWidth: 4, color: .primary)
@@ -1567,7 +1567,7 @@ struct TicTacToeView: View {
         VStack(spacing: 24) {
             Text(message)
                 .font(.headline)
-            board
+            boardGrid
             scoreRow
             resetButton
         }
@@ -1576,7 +1576,7 @@ struct TicTacToeView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var board: some View {
+    private var boardGrid: some View {
         Grid(horizontalSpacing: 8, verticalSpacing: 8) {
             ForEach(0..<3, id: \.self) { row in
                 GridRow {
