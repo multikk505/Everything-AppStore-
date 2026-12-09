@@ -233,6 +233,7 @@ struct NoteEditor: View {
 
     @State private var title: String
     @State private var text: String
+    @FocusState private var titleFocused: Bool
     private let initialID: UUID
     private let onSave: (Note) -> Void
 
@@ -247,6 +248,7 @@ struct NoteEditor: View {
         NavigationStack {
             Form {
                 TextField("Tytuł", text: $title)
+                    .focused($titleFocused)
                 Section("Treść") {
                     TextField("Zacznij pisać…", text: $text, axis: .vertical)
                         .lineLimit(6...)
@@ -254,6 +256,9 @@ struct NoteEditor: View {
             }
             .navigationTitle("Notatka")
             .navigationBarTitleDisplayMode(.inline)
+            .onAppear {
+                titleFocused = true
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Anuluj") { dismiss() }
@@ -902,7 +907,7 @@ struct MockWeather {
 }
 
 struct WeatherView: View {
-    @State private var city = "Warszawa"
+    @State private var city = Store.load(String.self, key: "everything.weather.city") ?? "Warszawa"
 
     private var weather: MockWeather { MockWeather.forCity(city) }
 
@@ -921,8 +926,18 @@ struct WeatherView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    private var cityBinding: Binding<String> {
+        Binding(
+            get: { city },
+            set: { newValue in
+                city = newValue
+                Store.save(newValue, key: "everything.weather.city")
+            }
+        )
+    }
+
     private var cityPicker: some View {
-        Picker("Miasto", selection: $city) {
+        Picker("Miasto", selection: cityBinding) {
             ForEach(MockWeather.cities, id: \.self) { Text($0).tag($0) }
         }
         .pickerStyle(.menu)
@@ -1137,14 +1152,27 @@ extension ConversionCategory {
     ]
 }
 
-struct ConverterView: View {
-    @State private var categoryIndex = 0
-    @State private var fromUnitIndex = 0
-    @State private var toUnitIndex = 1
-    @State private var input = "1"
+private struct ConverterSettings: Codable {
+    var categoryIndex = 0
+    var fromUnitIndex = 0
+    var toUnitIndex = 1
+    var input = "1"
+}
 
+struct ConverterView: View {
+    @State private var settings: ConverterSettings = Store.load(ConverterSettings.self, key: "everything.converter") ?? ConverterSettings()
+
+    private var categoryIndex: Int {
+        min(max(0, settings.categoryIndex), ConversionCategory.all.count - 1)
+    }
     private var category: ConversionCategory { ConversionCategory.all[categoryIndex] }
-    private var value: Double { Double(input.replacingOccurrences(of: ",", with: ".")) ?? 0 }
+    private var fromUnitIndex: Int {
+        min(max(0, settings.fromUnitIndex), category.units.count - 1)
+    }
+    private var toUnitIndex: Int {
+        min(max(0, settings.toUnitIndex), category.units.count - 1)
+    }
+    private var value: Double { Double(settings.input.replacingOccurrences(of: ",", with: ".")) ?? 0 }
 
     private var result: Double {
         let from = category.units[fromUnitIndex]
@@ -1169,10 +1197,10 @@ struct ConverterView: View {
 
             VStack(spacing: 16) {
                 HStack {
-                    TextField("Wartość", text: $input)
+                    TextField("Wartość", text: inputBinding)
                         .keyboardType(.decimalPad)
                         .font(.title2.bold())
-                    Picker("Z", selection: $fromUnitIndex) {
+                    Picker("Z", selection: fromBinding) {
                         ForEach(category.units.indices, id: \.self) { Text(category.units[$0]).tag($0) }
                     }
                     .pickerStyle(.menu)
@@ -1187,7 +1215,7 @@ struct ConverterView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                     Spacer()
-                    Picker("Na", selection: $toUnitIndex) {
+                    Picker("Na", selection: toBinding) {
                         ForEach(category.units.indices, id: \.self) { Text(category.units[$0]).tag($0) }
                     }
                     .pickerStyle(.menu)
@@ -1197,7 +1225,7 @@ struct ConverterView: View {
             .cardBackground()
             .padding(.horizontal)
 
-            Text("\(input) \(category.units[fromUnitIndex]) = \(format(result)) \(category.units[toUnitIndex])")
+            Text("\(settings.input) \(category.units[fromUnitIndex]) = \(format(result)) \(category.units[toUnitIndex])")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
@@ -1212,11 +1240,37 @@ struct ConverterView: View {
         Binding(
             get: { categoryIndex },
             set: { newValue in
-                categoryIndex = newValue
-                fromUnitIndex = 0
-                toUnitIndex = min(1, ConversionCategory.all[newValue].units.count - 1)
+                settings.categoryIndex = newValue
+                settings.fromUnitIndex = 0
+                settings.toUnitIndex = min(1, ConversionCategory.all[newValue].units.count - 1)
+                persist()
             }
         )
+    }
+
+    private var fromBinding: Binding<Int> {
+        Binding(
+            get: { fromUnitIndex },
+            set: { settings.fromUnitIndex = $0; persist() }
+        )
+    }
+
+    private var toBinding: Binding<Int> {
+        Binding(
+            get: { toUnitIndex },
+            set: { settings.toUnitIndex = $0; persist() }
+        )
+    }
+
+    private var inputBinding: Binding<String> {
+        Binding(
+            get: { settings.input },
+            set: { settings.input = $0; persist() }
+        )
+    }
+
+    private func persist() {
+        Store.save(settings, key: "everything.converter")
     }
 
     private static func convertTemperature(_ value: Double, from: String, to: String) -> Double {
@@ -1239,15 +1293,22 @@ struct ConverterView: View {
     }
 }
 
-struct BillSplitterView: View {
-    @State private var amountText = "100"
-    @State private var people = 2
-    @State private var tipPercent = 10.0
+private struct BillSettings: Codable {
+    var amountText = "100"
+    var people = 2
+    var tipPercent = 10.0
+}
 
-    private var amount: Double { Double(amountText.replacingOccurrences(of: ",", with: ".")) ?? 0 }
-    private var tip: Double { amount * tipPercent / 100 }
+struct BillSplitterView: View {
+    @State private var settings: BillSettings = Store.load(BillSettings.self, key: "everything.bill") ?? BillSettings()
+
+    private var amount: Double { Double(settings.amountText.replacingOccurrences(of: ",", with: ".")) ?? 0 }
+    private var tip: Double { amount * settings.tipPercent / 100 }
     private var total: Double { amount + tip }
-    private var perPerson: Double { total / Double(max(people, 1)) }
+    private var perPerson: Double { total / Double(max(settings.people, 1)) }
+    private var peopleWord: String {
+        settings.people == 1 ? "osoba" : settings.people < 5 ? "osoby" : "osób"
+    }
 
     var body: some View {
         ScrollView {
@@ -1256,17 +1317,24 @@ struct BillSplitterView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Kwota rachunku")
                             .font(.headline)
-                        TextField("0", text: $amountText)
+                        TextField("0", text: amountBinding)
                             .keyboardType(.decimalPad)
                             .font(.system(size: 40, weight: .bold))
+                        Stepper("Kwota: \(format(amount)) zł", onIncrement: {
+                            settings.amountText = format(amount + 10)
+                            persist()
+                        }, onDecrement: {
+                            settings.amountText = format(max(0, amount - 10))
+                            persist()
+                        })
                     }
                 }
 
                 card {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Napiwek: \(Int(tipPercent))%")
+                        Text("Napiwek: \(Int(settings.tipPercent))%")
                             .font(.headline)
-                        Slider(value: $tipPercent, in: 0...30, step: 1)
+                        Slider(value: tipBinding, in: 0...30, step: 1)
                         Text("\(format(tip)) zł")
                             .foregroundStyle(.secondary)
                     }
@@ -1276,7 +1344,7 @@ struct BillSplitterView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Liczba osób")
                             .font(.headline)
-                        Stepper("\(people) \(people == 1 ? "osoba" : people < 5 ? "osoby" : "osób")", value: $people, in: 1...30)
+                        Stepper("\(settings.people) \(peopleWord)", value: peopleBinding, in: 1...30)
                     }
                 }
 
@@ -1293,6 +1361,22 @@ struct BillSplitterView: View {
         }
         .navigationTitle("Split rachunku")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var amountBinding: Binding<String> {
+        Binding(get: { settings.amountText }, set: { settings.amountText = $0; persist() })
+    }
+
+    private var tipBinding: Binding<Double> {
+        Binding(get: { settings.tipPercent }, set: { settings.tipPercent = $0; persist() })
+    }
+
+    private var peopleBinding: Binding<Int> {
+        Binding(get: { settings.people }, set: { settings.people = $0; persist() })
+    }
+
+    private func persist() {
+        Store.save(settings, key: "everything.bill")
     }
 
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
@@ -1403,7 +1487,7 @@ struct QuotesView: View {
         Quote(text: "Jedyną osobą, którą musisz przewyższać, jesteś ty sam z wczoraj.", author: "Anonim")
     ]
 
-    @State private var index = 0
+    @State private var index = Store.load(Int.self, key: "everything.quotes.index") ?? 0
 
     var body: some View {
         VStack(spacing: 24) {
@@ -1435,6 +1519,7 @@ struct QuotesView: View {
                 withAnimation(.spring()) {
                     index = next
                 }
+                Store.save(next, key: "everything.quotes.index")
             } label: {
                 Label("Nowy cytat", systemImage: "shuffle")
                     .frame(maxWidth: .infinity)
@@ -1447,22 +1532,29 @@ struct QuotesView: View {
         }
         .navigationTitle("Cytaty")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            if index >= QuotesView.quotes.count {
+                index = 0
+            }
+        }
     }
 }
 
-struct DrawingStroke {
+struct DrawingStroke: Codable {
     var points: [CGPoint] = []
-    var color: Color = .blue
+    var paletteIndex: Int = 0
     var width: CGFloat = 4
 }
 
 struct DrawingView: View {
-    @State private var strokes: [DrawingStroke] = []
+    @State private var strokes: [DrawingStroke] = Store.load([DrawingStroke].self, key: "everything.drawing") ?? []
     @State private var currentStroke: DrawingStroke?
-    @State private var color: Color = .blue
+    @State private var paletteIndex = 0
     @State private var width: CGFloat = 4
 
     private let palette: [Color] = [.blue, .red, .green, .orange, .purple, .pink, .brown, .black]
+
+    private var color: Color { palette[paletteIndex] }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -1474,9 +1566,10 @@ struct DrawingView: View {
                     for point in stroke.points.dropFirst() {
                         path.addLine(to: point)
                     }
+                    let index = max(0, min(stroke.paletteIndex, palette.count - 1))
                     context.stroke(
                         path,
-                        with: .color(stroke.color),
+                        with: .color(palette[index]),
                         style: StrokeStyle(lineWidth: stroke.width, lineCap: .round, lineJoin: .round)
                     )
                 }
@@ -1487,13 +1580,14 @@ struct DrawingView: View {
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
                         if currentStroke == nil {
-                            currentStroke = DrawingStroke(color: color, width: width)
+                            currentStroke = DrawingStroke(points: [], paletteIndex: paletteIndex, width: width)
                         }
                         currentStroke?.points.append(value.location)
                     }
                     .onEnded { _ in
                         if let stroke = currentStroke, !stroke.points.isEmpty {
                             strokes.append(stroke)
+                            persist()
                         }
                         currentStroke = nil
                     }
@@ -1502,19 +1596,20 @@ struct DrawingView: View {
             .frame(maxHeight: .infinity)
 
             HStack(spacing: 10) {
-                ForEach(palette, id: \.self) { item in
+                ForEach(palette.indices, id: \.self) { index in
                     Circle()
-                        .fill(item)
-                        .frame(width: color == item ? 30 : 24, height: color == item ? 30 : 24)
+                        .fill(palette[index])
+                        .frame(width: paletteIndex == index ? 30 : 24, height: paletteIndex == index ? 30 : 24)
                         .overlay(
                             Circle()
                                 .strokeBorder(Color.primary.opacity(0.2), lineWidth: 1)
                         )
-                        .onTapGesture { color = item }
+                        .onTapGesture { paletteIndex = index }
                 }
                 Spacer()
                 Button {
                     strokes.removeLast()
+                    persist()
                 } label: {
                     Image(systemName: "arrow.uturn.backward")
                 }
@@ -1522,6 +1617,7 @@ struct DrawingView: View {
 
                 Button(role: .destructive) {
                     strokes.removeAll()
+                    persist()
                 } label: {
                     Image(systemName: "trash")
                 }
@@ -1543,6 +1639,10 @@ struct DrawingView: View {
         .navigationTitle("Rysowanie")
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    private func persist() {
+        Store.save(strokes, key: "everything.drawing")
+    }
 }
 
 struct TicTacToeView: View {
@@ -1554,9 +1654,9 @@ struct TicTacToeView: View {
 
     @State private var board: [String?] = Array(repeating: nil, count: 9)
     @State private var playerTurn = true
-    @State private var xScore = 0
-    @State private var oScore = 0
-    @State private var draws = 0
+    @State private var xScore = Store.load(Int.self, key: "everything.ttt.x") ?? 0
+    @State private var oScore = Store.load(Int.self, key: "everything.ttt.o") ?? 0
+    @State private var draws = Store.load(Int.self, key: "everything.ttt.d") ?? 0
     @State private var message = "Twój ruch (X)"
 
     private var gameOver: Bool {
@@ -1696,11 +1796,13 @@ struct TicTacToeView: View {
                 message = "Wygrało AI 🤖"
             }
             playerTurn = false
+            persistScores()
             return true
         }
         if !board.contains(nil) {
             draws += 1
             message = "Remis 🤝"
+            persistScores()
             return true
         }
         return false
@@ -1710,6 +1812,12 @@ struct TicTacToeView: View {
         board = Array(repeating: nil, count: 9)
         playerTurn = true
         message = "Twój ruch (X)"
+    }
+
+    private func persistScores() {
+        Store.save(xScore, key: "everything.ttt.x")
+        Store.save(oScore, key: "everything.ttt.o")
+        Store.save(draws, key: "everything.ttt.d")
     }
 
     private func scoreLabel(_ title: String, _ value: Int, color: Color) -> some View {
@@ -1722,6 +1830,12 @@ struct TicTacToeView: View {
                 .foregroundStyle(.secondary)
         }
     }
+}
+
+private struct SavedGame2048: Codable {
+    var board: [[Int]]
+    var score: Int
+    var reached: Bool
 }
 
 struct Game2048View: View {
@@ -1749,7 +1863,11 @@ struct Game2048View: View {
         .navigationTitle("2048")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            if board.allSatisfy({ $0.allSatisfy { $0 == 0 } }) {
+            if let saved = Store.load(SavedGame2048.self, key: "everything.2048.game") {
+                board = saved.board
+                score = saved.score
+                reached2048 = saved.reached
+            } else {
                 newGame()
             }
         }
@@ -1877,6 +1995,11 @@ struct Game2048View: View {
         updateBest()
         spawnTile()
         checkEnd()
+        persistGame()
+    }
+
+    private func persistGame() {
+        Store.save(SavedGame2048(board: board, score: score, reached: reached2048), key: "everything.2048.game")
     }
 
     private func updateBest() {
@@ -1948,6 +2071,7 @@ struct Game2048View: View {
         reached2048 = false
         spawnTile()
         spawnTile()
+        persistGame()
     }
 
     private func color(for value: Int) -> Color {
@@ -2077,6 +2201,7 @@ struct MemoryGameView: View {
 struct DiceView: View {
     @State private var values: [Int] = [3, 5]
     @State private var diceCount = 2
+    @State private var rolls = Store.load(Int.self, key: "everything.dice.rolls") ?? 0
     @State private var rotation = 0.0
 
     var body: some View {
@@ -2098,6 +2223,9 @@ struct DiceView: View {
 
             Text("Suma: \(values.reduce(0, +))")
                 .font(.title3.bold())
+            Text("Rzutów: \(rolls)")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
 
             Button {
                 roll()
@@ -2129,6 +2257,8 @@ struct DiceView: View {
     private func roll() {
         rotation += 720
         values = (0..<diceCount).map { _ in Int.random(in: 1...6) }
+        rolls += 1
+        Store.save(rolls, key: "everything.dice.rolls")
     }
 
     private func dieSymbol(_ value: Int) -> String {
@@ -2139,10 +2269,14 @@ struct DiceView: View {
     }
 }
 
+private struct CoinStats: Codable {
+    var heads = 0
+    var tails = 0
+}
+
 struct CoinView: View {
     @State private var result: String?
-    @State private var heads = 0
-    @State private var tails = 0
+    @State private var stats = Store.load(CoinStats.self, key: "everything.coin") ?? CoinStats()
     @State private var rotation = 0.0
 
     var body: some View {
@@ -2163,7 +2297,7 @@ struct CoinView: View {
                 .font(.title3)
                 .foregroundStyle(.secondary)
 
-            Text("Orzeł: \(heads) • Reszka: \(tails)")
+            Text("Orzeł: \(stats.heads) • Reszka: \(stats.tails)")
                 .font(.subheadline)
                 .monospacedDigit()
 
@@ -2194,9 +2328,10 @@ struct CoinView: View {
         let isHeads = Bool.random()
         result = isHeads ? "Orzeł" : "Reszka"
         if isHeads {
-            heads += 1
+            stats.heads += 1
         } else {
-            tails += 1
+            stats.tails += 1
         }
+        Store.save(stats, key: "everything.coin")
     }
 }
