@@ -31,32 +31,17 @@ Aplikacja wielofunkcyjna na iOS napisana w SwiftUI — **wszystko w jednej aplik
 
 1. W Swift Playgrounds kliknij **+ → App** i nazwij projekt np. „Everything”.
 2. Na iPadzie: otwórz `Everything.swift` z tego repo (GitHub → Code → Download ZIP → aplikacja Pliki), **skopiuj całą jego zawartość**.
-3. Otwórz plik `ContentView.swift`, usuń całą jego treść i **wklej** skopiowany kod.
-4. Otwórz plik z napisem `@main` (np. `MyApp.swift`) — **usuń całą jego treść** i wklej w całości poniższy fragment:
-
-   ```swift
-   import SwiftUI
-
-   @main
-   struct everthing: App {
-       var body: some Scene {
-           WindowGroup {
-               HomeView()
-           }
-       }
-   }
-   ```
-
+3. Otwórz plik z napisem `@main` (np. `MyApp.swift`) — **usuń całą jego treść** i **wklej** tam skopiowany kod.
+4. Plik `ContentView.swift` **wyczyść** (usuń całą jego treść — może zostać pusty).
 5. Kliknij ▶︎ — gotowe.
 
-> `Everything.swift` celowo **nie zawiera `@main`** — dzięki temu nie ma konfliktu z plikiem startowym projektu (błąd „'main' attribute can only apply to one type in a module” oznaczał dwa `@main`; teraz to niemożliwe).
+> Cała aplikacja — łącznie z `@main` — jest w `Everything.swift`. Plik `@main` projektu służy tylko jako miejsce wklejenia; `ContentView.swift` musi być pusty, żeby nie dublować kodu.
 
 ## Jak uruchomić w Xcode (w przyszłości)
 
 1. Xcode: **File → New → Project → iOS → App** (interfejs: SwiftUI).
-2. Wklej całą zawartość `Everything.swift` do `ContentView.swift` (zastępując jej treść).
-3. W pliku z `@main` (np. `TwojaAplikacjaApp.swift`) zamień `ContentView()` na `HomeView()`.
-4. Build i run. Podpisz własnym Teamem, gdy będziesz wrzucać do App Store.
+2. Wklej całą zawartość `Everything.swift` do pliku z `@main` (np. `TwojaAplikacjaApp.swift`), zastępując jej treść.
+3. Wyczyść `ContentView.swift`. Build i run. Podpisz własnym Teamem, gdy będziesz wrzucać do App Store.
 
 ## Jak dodać własną mini-aplikację
 

@@ -1,22 +1,27 @@
 // Everything — cała aplikacja w jednym pliku (SwiftUI)
 //
-// JAK URUCHOMIĆ:
-// 1. Wklej całą zawartość tego pliku do projektu App w Swift Playgrounds
-//    (np. w miejsce treści ContentView.swift).
-// 2. Usuń plik ContentView.swift, jeśli wkleiłeś kod do nowego pliku.
-// 3. W pliku z @main (np. MyApp.swift) zamień ContentView() na HomeView():
-//
-//        WindowGroup {
-//            HomeView()
-//        }
-//
-// Uwaga: ten plik celowo NIE zawiera @main — dzięki temu nigdy nie będzie
-// konfliktu „'main' attribute can only apply to one type in a module”.
+// JAK URUCHOMIĆ (Swift Playgrounds na iPadzie lub Xcode):
+// 1. Skopiuj CAŁĄ zawartość tego pliku.
+// 2. Otwórz plik z napisem @main w projekcie App (np. MyApp.swift) —
+//    usuń całą jego treść i wklej ten plik w całości.
+// 3. Plik ContentView.swift wyczyść (usuń całą jego treść) — może zostać pusty.
+// 4. Uruchom ▶︎. To wszystko.
 
 import SwiftUI
 import UIKit
 
-// MARK: - Ekran główny (to widok startowy — podłącz go w pliku z @main)
+// MARK: - Wejście aplikacji (@main)
+
+@main
+struct EverythingApp: App {
+    var body: some Scene {
+        WindowGroup {
+            HomeView()
+        }
+    }
+}
+
+// MARK: - Ekran główny (widok startowy)
 
 // MARK: - Zapis danych i wspólne style
 
