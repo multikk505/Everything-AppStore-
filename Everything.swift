@@ -1206,6 +1206,14 @@ struct ConverterView: View {
                     .pickerStyle(.menu)
                 }
 
+                Stepper("Wartość: \(format(value))", onIncrement: {
+                    settings.input = format(value + 1)
+                    persist()
+                }, onDecrement: {
+                    settings.input = format(value - 1)
+                    persist()
+                })
+
                 Image(systemName: "arrow.up.arrow.down")
                     .foregroundStyle(.secondary)
 
