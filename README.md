@@ -32,11 +32,18 @@ Aplikacja wielofunkcyjna na iOS napisana w SwiftUI — **wszystko w jednej aplik
 1. W Swift Playgrounds kliknij **+ → App** i nazwij projekt np. „Everything”.
 2. Na iPadzie: otwórz `Everything.swift` z tego repo (GitHub → Code → Download ZIP → aplikacja Pliki), **skopiuj całą jego zawartość**.
 3. Otwórz plik `ContentView.swift`, usuń całą jego treść i **wklej** skopiowany kod.
-4. Otwórz plik z napisem `@main` (np. `MyApp.swift`) i zamień `ContentView()` na `HomeView()`:
+4. Otwórz plik z napisem `@main` (np. `MyApp.swift`) — **usuń całą jego treść** i wklej w całości poniższy fragment:
 
    ```swift
-   WindowGroup {
-       HomeView()
+   import SwiftUI
+
+   @main
+   struct everthing: App {
+       var body: some Scene {
+           WindowGroup {
+               HomeView()
+           }
+       }
    }
    ```
 
