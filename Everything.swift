@@ -871,106 +871,145 @@ struct MockWeather {
 struct WeatherView: View {
     @State private var city = "Warszawa"
 
-    var body: some View {
-        let weather = MockWeather.forCity(city)
-        let lowest = weather.daily.map(\.min).min() ?? 0
-        let highest = weather.daily.map(\.max).max() ?? 1
+    private var weather: MockWeather { MockWeather.forCity(city) }
 
+    var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                Picker("Miasto", selection: $city) {
-                    ForEach(MockWeather.cities, id: \.self) { Text($0).tag($0) }
-                }
-                .pickerStyle(.menu)
-
-                VStack(spacing: 8) {
-                    Text(weather.city)
-                        .font(.largeTitle.bold())
-                    Image(systemName: weather.symbol)
-                        .font(.system(size: 64))
-                        .foregroundStyle(.yellow)
-                    Text("\(Int(weather.temperature.rounded()))°C")
-                        .font(.system(size: 68, weight: .thin))
-                    Text(weather.description)
-                        .font(.title3)
-                    Text("Odczuwalna: \(Int(weather.feelsLike.rounded()))°C")
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity)
-                .padding()
-                .cardBackground()
-
-                HStack(spacing: 16) {
-                    Label("\(weather.humidity)%", systemImage: "humidity")
-                        .font(.headline)
-                    Spacer()
-                    Label(String(format: "%.1f m/s", weather.windSpeed), systemImage: "wind")
-                        .font(.headline)
-                }
-                .padding()
-                .cardBackground()
-
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Prognoza godzinowa")
-                        .font(.headline)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 20) {
-                            ForEach(weather.hourly) { hour in
-                                VStack(spacing: 6) {
-                                    Text(hour.hour == 0 ? "Teraz" : "\(hour.hour):00")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    Image(systemName: hour.symbol)
-                                        .font(.body)
-                                    Text("\(Int(hour.temperature.rounded()))°")
-                                        .font(.callout.bold())
-                                }
-                            }
-                        }
-                    }
-                }
-                .padding()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .cardBackground()
-
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Prognoza 7-dniowa")
-                        .font(.headline)
-                    ForEach(weather.daily) { day in
-                        HStack(spacing: 8) {
-                            Text(day.name)
-                                .frame(width: 92, alignment: .leading)
-                            Image(systemName: day.symbol)
-                                .frame(width: 30)
-                            Text("\(Int(day.min.rounded()))°")
-                                .foregroundStyle(.secondary)
-                                .frame(width: 38)
-                            GeometryReader { proxy in
-                                let offset = max(0, min(1, (day.min - lowest) / max(highest - lowest, 1)))
-                                let width = max(0.1, min(1, (day.max - day.min) / max(highest - lowest, 1)))
-                                ZStack(alignment: .leading) {
-                                    Capsule().fill(Color.primary.opacity(0.1))
-                                    Capsule()
-                                        .fill(LinearGradient(colors: [.cyan, .orange], startPoint: .leading, endPoint: .trailing))
-                                        .frame(width: proxy.size.width * width)
-                                        .offset(x: proxy.size.width * offset)
-                                }
-                            }
-                            .frame(height: 6)
-                            Text("\(Int(day.max.rounded()))°")
-                                .frame(width: 38, alignment: .trailing)
-                        }
-                        .font(.subheadline)
-                    }
-                }
-                .padding()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .cardBackground()
+                cityPicker
+                currentWeatherCard
+                statsCard
+                hourlyCard
+                dailyCard
             }
             .padding()
         }
         .navigationTitle("Pogoda")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var cityPicker: some View {
+        Picker("Miasto", selection: $city) {
+            ForEach(MockWeather.cities, id: \.self) { Text($0).tag($0) }
+        }
+        .pickerStyle(.menu)
+    }
+
+    private var currentWeatherCard: some View {
+        VStack(spacing: 8) {
+            Text(weather.city)
+                .font(.largeTitle.bold())
+            Image(systemName: weather.symbol)
+                .font(.system(size: 64))
+                .foregroundStyle(.yellow)
+            Text("\(Int(weather.temperature.rounded()))°C")
+                .font(.system(size: 68, weight: .thin))
+            Text(weather.description)
+                .font(.title3)
+            Text("Odczuwalna: \(Int(weather.feelsLike.rounded()))°C")
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding()
+        .cardBackground()
+    }
+
+    private var statsCard: some View {
+        HStack(spacing: 16) {
+            Label("\(weather.humidity)%", systemImage: "humidity")
+                .font(.headline)
+            Spacer()
+            Label(String(format: "%.1f m/s", weather.windSpeed), systemImage: "wind")
+                .font(.headline)
+        }
+        .padding()
+        .cardBackground()
+    }
+
+    private var hourlyCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Prognoza godzinowa")
+                .font(.headline)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 20) {
+                    ForEach(weather.hourly) { hour in
+                        HourColumn(hour: hour)
+                    }
+                }
+            }
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardBackground()
+    }
+
+    private var dailyCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Prognoza 7-dniowa")
+                .font(.headline)
+            ForEach(weather.daily) { day in
+                DayRow(day: day, daily: weather.daily)
+            }
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardBackground()
+    }
+}
+
+private struct HourColumn: View {
+    let hour: HourEntry
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Text(hour.hour == 0 ? "Teraz" : "\(hour.hour):00")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Image(systemName: hour.symbol)
+                .font(.body)
+            Text("\(Int(hour.temperature.rounded()))°")
+                .font(.callout.bold())
+        }
+    }
+}
+
+private struct DayRow: View {
+    let day: DayEntry
+    let daily: [DayEntry]
+
+    private var lowest: Double { daily.map(\.min).min() ?? 0 }
+    private var highest: Double { daily.map(\.max).max() ?? 1 }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(day.name)
+                .frame(width: 92, alignment: .leading)
+            Image(systemName: day.symbol)
+                .frame(width: 30)
+            Text("\(Int(day.min.rounded()))°")
+                .foregroundStyle(.secondary)
+                .frame(width: 38)
+            rangeBar
+                .frame(height: 6)
+            Text("\(Int(day.max.rounded()))°")
+                .frame(width: 38, alignment: .trailing)
+        }
+        .font(.subheadline)
+    }
+
+    private var rangeBar: some View {
+        GeometryReader { proxy in
+            let span = max(highest - lowest, 1)
+            let offset = max(0, min(1, (day.min - lowest) / span))
+            let width = max(0.1, min(1, (day.max - day.min) / span))
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.primary.opacity(0.1))
+                Capsule()
+                    .fill(LinearGradient(colors: [.cyan, .orange], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: proxy.size.width * width)
+                    .offset(x: proxy.size.width * offset)
+            }
+        }
     }
 }
 
