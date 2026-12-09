@@ -302,6 +302,7 @@ struct TodoView: View {
                         HStack(spacing: 12) {
                             Button {
                                 item.isDone.toggle()
+                                persist()
                             } label: {
                                 Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
                                     .foregroundStyle(item.isDone ? Color.green : Color.secondary)
@@ -315,6 +316,7 @@ struct TodoView: View {
                     }
                     .onDelete { offsets in
                         items.remove(atOffsets: offsets)
+                        persist()
                     }
                 }
             }
@@ -322,9 +324,10 @@ struct TodoView: View {
         }
         .navigationTitle("Lista zadań")
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: items) { _ in
-            Store.save(items, key: "everything.todos")
-        }
+    }
+
+    private func persist() {
+        Store.save(items, key: "everything.todos")
     }
 
     private func add() {
@@ -332,6 +335,7 @@ struct TodoView: View {
         guard !title.isEmpty else { return }
         items.insert(TodoItem(title: title), at: 0)
         draft = ""
+        persist()
     }
 }
 
@@ -512,39 +516,43 @@ private struct AnalogClock: View {
 
     var body: some View {
         Canvas { context, size in
-            let center = CGPoint(x: size.width / 2, y: size.height / 2)
-            let radius = min(size.width, size.height) / 2 - 6
-
-            context.stroke(
-                Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)),
-                with: .color(.primary),
-                lineWidth: 3
-            )
-
-            for i in 0..<60 {
-                let angle = Double(i) / 60 * 2 * .pi - .pi / 2
-                let isMajor = i % 5 == 0
-                var tick = Path()
-                tick.move(to: handPoint(center, radius, angle))
-                tick.addLine(to: handPoint(center, radius - (isMajor ? 12 : 6), angle))
-                context.stroke(tick, with: .color(.primary.opacity(isMajor ? 1 : 0.3)), lineWidth: isMajor ? 3 : 1)
-            }
-
-            let components = Calendar.current.dateComponents([.hour, .minute, .second], from: date)
-            let second = Double(components.second ?? 0)
-            let minute = Double(components.minute ?? 0) + second / 60
-            let hour = Double(components.hour ?? 0) % 12 + minute / 60
-
-            drawHand(&context, center: center, radius: radius * 0.5, fraction: hour / 12, lineWidth: 6, color: .primary)
-            drawHand(&context, center: center, radius: radius * 0.75, fraction: minute / 60, lineWidth: 4, color: .primary)
-            drawHand(&context, center: center, radius: radius * 0.85, fraction: second / 60, lineWidth: 2, color: .red)
-
-            context.fill(
-                Path(ellipseIn: CGRect(x: center.x - 5, y: center.y - 5, width: 10, height: 10)),
-                with: .color(.red)
-            )
+            drawClock(in: &context, size: size)
         }
         .aspectRatio(1, contentMode: .fit)
+    }
+
+    private func drawClock(in context: inout GraphicsContext, size: CGSize) {
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let radius: CGFloat = min(size.width, size.height) / 2 - 6
+
+        context.stroke(
+            Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)),
+            with: .color(.primary),
+            lineWidth: 3
+        )
+
+        for i in 0..<60 {
+            let angle: Double = Double(i) / 60 * 2 * .pi - .pi / 2
+            let isMajor = i % 5 == 0
+            var tick = Path()
+            tick.move(to: handPoint(center, radius, angle))
+            tick.addLine(to: handPoint(center, radius - (isMajor ? 12 : 6), angle))
+            context.stroke(tick, with: .color(.primary.opacity(isMajor ? 1 : 0.3)), lineWidth: isMajor ? 3 : 1)
+        }
+
+        let components = Calendar.current.dateComponents([.hour, .minute, .second], from: date)
+        let second = Double(components.second ?? 0)
+        let minute = Double(components.minute ?? 0) + second / 60
+        let hour = Double(components.hour ?? 0) % 12 + minute / 60
+
+        drawHand(&context, center: center, radius: radius * 0.5, fraction: hour / 12, lineWidth: 6, color: .primary)
+        drawHand(&context, center: center, radius: radius * 0.75, fraction: minute / 60, lineWidth: 4, color: .primary)
+        drawHand(&context, center: center, radius: radius * 0.85, fraction: second / 60, lineWidth: 2, color: .red)
+
+        context.fill(
+            Path(ellipseIn: CGRect(x: center.x - 5, y: center.y - 5, width: 10, height: 10)),
+            with: .color(.red)
+        )
     }
 
     private func handPoint(_ center: CGPoint, _ radius: CGFloat, _ angle: Double) -> CGPoint {
@@ -1151,7 +1159,7 @@ struct ConverterView: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            Picker("Kategoria", selection: $categoryIndex) {
+            Picker("Kategoria", selection: categoryBinding) {
                 ForEach(ConversionCategory.all.indices, id: \.self) { index in
                     Label(ConversionCategory.all[index].name, systemImage: ConversionCategory.all[index].icon)
                         .tag(index)
@@ -1198,10 +1206,17 @@ struct ConverterView: View {
         .padding(.top)
         .navigationTitle("Przelicznik")
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: categoryIndex) { _ in
-            fromUnitIndex = 0
-            toUnitIndex = min(1, category.units.count - 1)
-        }
+    }
+
+    private var categoryBinding: Binding<Int> {
+        Binding(
+            get: { categoryIndex },
+            set: { newValue in
+                categoryIndex = newValue
+                fromUnitIndex = 0
+                toUnitIndex = min(1, ConversionCategory.all[newValue].units.count - 1)
+            }
+        )
     }
 
     private static func convertTemperature(_ value: Double, from: String, to: String) -> Double {
@@ -1738,12 +1753,6 @@ struct Game2048View: View {
                 newGame()
             }
         }
-        .onChange(of: score) { newValue in
-            if newValue > best {
-                best = newValue
-                Store.save(best, key: "everything.2048.best")
-            }
-        }
         .alert("Gratulacje! Osiągnąłeś 2048! 🎉", isPresented: $showWin) {
             Button("Gram dalej", role: .cancel) {}
         }
@@ -1865,8 +1874,16 @@ struct Game2048View: View {
         guard working != board else { return }
         board = working
         score += gained
+        updateBest()
         spawnTile()
         checkEnd()
+    }
+
+    private func updateBest() {
+        if score > best {
+            best = score
+            Store.save(best, key: "everything.2048.best")
+        }
     }
 
     private func slide(_ row: [Int]) -> (line: [Int], gained: Int) {
@@ -2064,7 +2081,7 @@ struct DiceView: View {
 
     var body: some View {
         VStack(spacing: 32) {
-            Picker("Liczba kostek", selection: $diceCount) {
+            Picker("Liczba kostek", selection: diceCountBinding) {
                 ForEach(1...5, id: \.self) { Text("\($0)").tag($0) }
             }
             .pickerStyle(.segmented)
@@ -2097,9 +2114,16 @@ struct DiceView: View {
         .padding(.top)
         .navigationTitle("Kostka")
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: diceCount) { _ in
-            values = (0..<diceCount).map { _ in Int.random(in: 1...6) }
-        }
+    }
+
+    private var diceCountBinding: Binding<Int> {
+        Binding(
+            get: { diceCount },
+            set: { newValue in
+                diceCount = newValue
+                values = (0..<newValue).map { _ in Int.random(in: 1...6) }
+            }
+        )
     }
 
     private func roll() {
@@ -2108,7 +2132,10 @@ struct DiceView: View {
     }
 
     private func dieSymbol(_ value: Int) -> String {
-        Character(UnicodeScalar(0x2680 + value - 1).map(Character.init) ?? "🎲").description
+        if let scalar = Unicode.Scalar(UInt32(0x2680 + value - 1)) {
+            return String(Character(scalar))
+        }
+        return "🎲"
     }
 }
 
