@@ -1217,7 +1217,7 @@ struct BillSplitterView: View {
     }
 
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        content
+        content()
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
             .cardBackground()
