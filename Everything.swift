@@ -352,35 +352,42 @@ struct CalculatorView: View {
     var body: some View {
         VStack(spacing: 16) {
             Spacer()
-            HStack {
-                Spacer()
-                Text(display)
-                    .font(.system(size: 56, weight: .light).monospacedDigit())
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.4)
-                    .foregroundStyle(.primary)
-            }
-            .padding(.horizontal)
+            displayRow
+            keypad
+        }
+        .navigationTitle("Kalkulator")
+        .navigationBarTitleDisplayMode(.inline)
+    }
 
-            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-                ForEach(rows.indices, id: \.self) { row in
-                    GridRow {
-                        ForEach(rows[row], id: \.self) { label in
-                            if label == "0" {
-                                calcButton(label)
-                                    .gridCellColumns(2)
-                            } else {
-                                calcButton(label)
-                            }
+    private var displayRow: some View {
+        HStack {
+            Spacer()
+            Text(display)
+                .font(.system(size: 56, weight: .light).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+                .foregroundStyle(.primary)
+        }
+        .padding(.horizontal)
+    }
+
+    private var keypad: some View {
+        Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+            ForEach(rows.indices, id: \.self) { row in
+                GridRow {
+                    ForEach(rows[row], id: \.self) { label in
+                        if label == "0" {
+                            calcButton(label)
+                                .gridCellColumns(2)
+                        } else {
+                            calcButton(label)
                         }
                     }
                 }
             }
-            .padding(.horizontal)
-            .padding(.bottom, 24)
         }
-        .navigationTitle("Kalkulator")
-        .navigationBarTitleDisplayMode(.inline)
+        .padding(.horizontal)
+        .padding(.bottom, 24)
     }
 
     private func calcButton(_ label: String) -> some View {
@@ -696,60 +703,8 @@ private struct TimerTab: View {
 
     var body: some View {
         VStack(spacing: 28) {
-            if isRunning || pausedRemaining != nil {
-                Text(format(remaining))
-                    .font(.system(size: 56, weight: .thin).monospacedDigit())
-                    .padding(.top, 32)
-            } else {
-                HStack(spacing: 8) {
-                    Picker("Minuty", selection: $minutes) {
-                        ForEach(0..<60, id: \.self) { Text("\($0) min").tag($0) }
-                    }
-                    .pickerStyle(.wheel)
-                    .frame(maxWidth: .infinity)
-
-                    Picker("Sekundy", selection: $seconds) {
-                        ForEach(0..<60, id: \.self) { Text("\($0) s").tag($0) }
-                    }
-                    .pickerStyle(.wheel)
-                    .frame(maxWidth: .infinity)
-                }
-                .frame(maxHeight: 180)
-            }
-
-            HStack(spacing: 32) {
-                if isRunning {
-                    Button {
-                        pausedRemaining = remaining
-                        endDate = nil
-                    } label: {
-                        circleButton("Pauza", color: .orange)
-                    }
-                } else if pausedRemaining != nil {
-                    Button {
-                        endDate = now.addingTimeInterval(remaining)
-                        pausedRemaining = nil
-                    } label: {
-                        circleButton("Wznów", color: .green)
-                    }
-                } else {
-                    Button {
-                        let total = TimeInterval(minutes * 60 + seconds)
-                        guard total > 0 else { return }
-                        endDate = now.addingTimeInterval(total)
-                    } label: {
-                        circleButton("Start", color: .green)
-                    }
-                }
-
-                Button {
-                    endDate = nil
-                    pausedRemaining = nil
-                } label: {
-                    circleButton("Reset", color: .gray)
-                }
-            }
-
+            display
+            controls
             Spacer()
         }
         .onReceive(timer) { date in
@@ -762,6 +717,76 @@ private struct TimerTab: View {
         }
         .alert("Czas minął! ⏰", isPresented: $finished) {
             Button("OK", role: .cancel) {}
+        }
+    }
+
+    @ViewBuilder
+    private var display: some View {
+        if isRunning || pausedRemaining != nil {
+            Text(format(remaining))
+                .font(.system(size: 56, weight: .thin).monospacedDigit())
+                .padding(.top, 32)
+        } else {
+            HStack(spacing: 8) {
+                Picker("Minuty", selection: $minutes) {
+                    ForEach(0..<60, id: \.self) { Text("\($0) min").tag($0) }
+                }
+                .pickerStyle(.wheel)
+                .frame(maxWidth: .infinity)
+
+                Picker("Sekundy", selection: $seconds) {
+                    ForEach(0..<60, id: \.self) { Text("\($0) s").tag($0) }
+                }
+                .pickerStyle(.wheel)
+                .frame(maxWidth: .infinity)
+            }
+            .frame(maxHeight: 180)
+        }
+    }
+
+    private var controls: some View {
+        HStack(spacing: 32) {
+            mainButton
+            Button {
+                endDate = nil
+                pausedRemaining = nil
+            } label: {
+                circleButton("Reset", color: .gray)
+            }
+        }
+    }
+
+    private var mainButton: some View {
+        Button {
+            mainAction()
+        } label: {
+            circleButton(mainTitle, color: mainColor)
+        }
+    }
+
+    private var mainTitle: String {
+        if isRunning { return "Pauza" }
+        if pausedRemaining != nil { return "Wznów" }
+        return "Start"
+    }
+
+    private var mainColor: Color {
+        if isRunning { return .orange }
+        if pausedRemaining != nil { return .green }
+        return .green
+    }
+
+    private func mainAction() {
+        if isRunning {
+            pausedRemaining = remaining
+            endDate = nil
+        } else if pausedRemaining != nil {
+            endDate = now.addingTimeInterval(remaining)
+            pausedRemaining = nil
+        } else {
+            let total = TimeInterval(minutes * 60 + seconds)
+            guard total > 0 else { return }
+            endDate = now.addingTimeInterval(total)
         }
     }
 
@@ -1527,46 +1552,59 @@ struct TicTacToeView: View {
         VStack(spacing: 24) {
             Text(message)
                 .font(.headline)
-
-            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                ForEach(0..<3, id: \.self) { row in
-                    GridRow {
-                        ForEach(0..<3, id: \.self) { col in
-                            let index = row * 3 + col
-                            Button {
-                                play(index)
-                            } label: {
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 12)
-                                        .fill(Color.primary.opacity(0.06))
-                                    Text(board[index] ?? "")
-                                        .font(.system(size: 44, weight: .bold))
-                                        .foregroundStyle(board[index] == "X" ? Color.blue : Color.red)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                            .frame(height: 90)
-                            .disabled(board[index] != nil || !playerTurn || gameOver)
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal)
-
-            HStack(spacing: 24) {
-                scoreLabel("Ty (X)", xScore, color: .blue)
-                scoreLabel("Remisy", draws, color: .secondary)
-                scoreLabel("AI (O)", oScore, color: .red)
-            }
-
-            Button("Nowa runda") {
-                resetBoard()
-            }
-            .buttonStyle(.bordered)
+            board
+            scoreRow
+            resetButton
         }
         .padding()
         .navigationTitle("Kółko i krzyżyk")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var board: some View {
+        Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+            ForEach(0..<3, id: \.self) { row in
+                GridRow {
+                    ForEach(0..<3, id: \.self) { col in
+                        cell(row: row, col: col)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal)
+    }
+
+    private func cell(row: Int, col: Int) -> some View {
+        let index = row * 3 + col
+        return Button {
+            play(index)
+        } label: {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color.primary.opacity(0.06))
+                Text(board[index] ?? "")
+                    .font(.system(size: 44, weight: .bold))
+                    .foregroundStyle(board[index] == "X" ? Color.blue : Color.red)
+            }
+        }
+        .buttonStyle(.plain)
+        .frame(height: 90)
+        .disabled(board[index] != nil || !playerTurn || gameOver)
+    }
+
+    private var scoreRow: some View {
+        HStack(spacing: 24) {
+            scoreLabel("Ty (X)", xScore, color: .blue)
+            scoreLabel("Remisy", draws, color: .secondary)
+            scoreLabel("AI (O)", oScore, color: .red)
+        }
+    }
+
+    private var resetButton: some View {
+        Button("Nowa runda") {
+            resetBoard()
+        }
+        .buttonStyle(.bordered)
     }
 
     private static func winner(of board: [String?]) -> String? {
@@ -1685,49 +1723,12 @@ struct Game2048View: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            HStack {
-                VStack(alignment: .leading) {
-                    Text("WYNIK")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text("\(score)")
-                        .font(.title2.bold())
-                }
-                Spacer()
-                VStack(alignment: .trailing) {
-                    Text("REKORD")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text("\(best)")
-                        .font(.title2.bold())
-                }
-            }
-            .padding(.horizontal)
-
-            Grid(horizontalSpacing: 10, verticalSpacing: 10) {
-                ForEach(board.indices, id: \.self) { row in
-                    GridRow {
-                        ForEach(board[row].indices, id: \.self) { col in
-                            tile(board[row][col])
-                        }
-                    }
-                }
-            }
-            .padding(10)
-            .background(Color.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
-            .padding(.horizontal)
-            .animation(.easeInOut(duration: 0.15), value: board)
-            .gesture(swipeGesture)
-
+            scoreHeader
+            gameBoard
             Text("Przesuń palcem, aby łączyć kafelki. Osiągnij 2048!")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-
-            Button("Nowa gra") {
-                newGame()
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(.orange)
+            newGameButton
         }
         .padding(.top)
         .navigationTitle("2048")
@@ -1751,6 +1752,52 @@ struct Game2048View: View {
                 newGame()
             }
         }
+    }
+
+    private var scoreHeader: some View {
+        HStack {
+            VStack(alignment: .leading) {
+                Text("WYNIK")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text("\(score)")
+                    .font(.title2.bold())
+            }
+            Spacer()
+            VStack(alignment: .trailing) {
+                Text("REKORD")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text("\(best)")
+                    .font(.title2.bold())
+            }
+        }
+        .padding(.horizontal)
+    }
+
+    private var gameBoard: some View {
+        Grid(horizontalSpacing: 10, verticalSpacing: 10) {
+            ForEach(board.indices, id: \.self) { row in
+                GridRow {
+                    ForEach(board[row].indices, id: \.self) { col in
+                        tile(board[row][col])
+                    }
+                }
+            }
+        }
+        .padding(10)
+        .background(Color.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal)
+        .animation(.easeInOut(duration: 0.15), value: board)
+        .gesture(swipeGesture)
+    }
+
+    private var newGameButton: some View {
+        Button("Nowa gra") {
+            newGame()
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(.orange)
     }
 
     private func tile(_ value: Int) -> some View {
