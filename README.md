@@ -2,7 +2,7 @@
 
 Aplikacja wielofunkcyjna na iOS napisana w SwiftUI — **wszystko w jednej aplikacji**, a cały kod w **jednym pliku**: `Everything.swift`.
 
-## Zawarte mini-aplikacje (15)
+## Zawarte mini-aplikacje (19)
 
 ### Narzędzia
 | Aplikacja | Opis |
@@ -17,6 +17,12 @@ Aplikacja wielofunkcyjna na iOS napisana w SwiftUI — **wszystko w jednej aplik
 | 🔑 Hasła | generator bezpiecznych haseł z kopiowaniem do schowka |
 | 💬 Cytaty | losowe cytaty motywacyjne |
 | 🎨 Rysowanie | płótno z paletą kolorów, grubością pędzla, cofaniem |
+| 💬 Czat P2P | komunikator peer-to-peer (MultipeerConnectivity) — działa między dwoma urządzeniami obok siebie przez Wi‑Fi/Bluetooth, bez internetu |
+
+### Nauka
+| Aplikacja | Opis |
+|---|---|
+| 🎓 Akademia | kursy w stylu Duolingo: **10 kursów × 50 lekcji = 500 lekcji** (angielski, niemiecki, hiszpański, matematyka, stolice, flagi, chemia, historia, biologia, astronomia). 3 rodzaje zadań: wybór wielokrotny, prawda/fałsz, łączenie par. XP i postęp zapisywane |
 
 ### Gry
 | Gra | Opis |
@@ -26,6 +32,8 @@ Aplikacja wielofunkcyjna na iOS napisana w SwiftUI — **wszystko w jednej aplik
 | 🧠 Memory | gra memory z emoji, licznik ruchów |
 | 🎲 Kostka | rzut 1–5 kostkami z animacją, suma oczek |
 | 🪙 Moneta | rzut monetą orzeł/reszka z animacją i statystykami |
+| 🧪 Block Out | sortowanie kolorów w probówkach (jak „Block Out! Color Sort Puzzle”) — kolejne poziomy, cofanie, zapisywany poziom |
+| 🚗 CrashDrive 3D | gra 3D (SceneKit) — jedź joystickiem, rozbijaj skrzynie, zbieraj świecące obręcze; fizyka z realnymi kolizjami, rekord zapisany |
 
 ## Jak uruchomić w Swift Playgrounds (iPad) — 2 minuty
 
@@ -60,3 +68,15 @@ Aplikacja wielofunkcyjna na iOS napisana w SwiftUI — **wszystko w jednej aplik
    ```
 
 Kod w pliku jest podzielony sekcjami `// MARK: -`, więc łatwo znaleźć każdą mini-aplikację.
+
+## Uwagi do nowych funkcji
+
+### 🚗 CrashDrive 3D
+- Gra 3D działa w Swift Playgrounds (cała scena budowana w kodzie, bez plików `.scn`).
+- Najlepiej testować na prawdziwym iPadzie. Joystick po lewej stronie: pchnięcie w górę = gaz, w dół = hamowanie, na boki = skręt. Przycisk ↺ przywraca samochód na start.
+
+### 💬 Czat P2P
+- Żeby przetestować, potrzebujesz **dwóch urządzeń obok siebie** (np. iPad + iPhone) z tą samą aplikacją.
+- Po pierwszym otwarciu iOS może zapytać o zgodę na **sieć lokalną** — kliknij „Zezwól”. Jeśli okno się nie pojawi, sprawdź: *Ustawienia → Prywatność i bezpieczeństwo → Sieć lokalna*.
+- Są też gotowe szybkie odpowiedzi (gratki) — działają bez klawiatury.
+- Pełną niezawodność komunikator uzyska po przenosinach do Xcode (tam dodamy do Info.plist klucze `NSLocalNetworkUsageDescription` i `NSBonjourServices`).

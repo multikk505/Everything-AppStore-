@@ -9,6 +9,8 @@
 
 import SwiftUI
 import UIKit
+import SceneKit
+import MultipeerConnectivity
 
 // MARK: - Wejście aplikacji (@main)
 
@@ -46,6 +48,7 @@ extension View {
 struct AppEntry: Identifiable {
     enum Category: String, CaseIterable {
         case tools = "Narzędzia"
+        case learning = "Nauka"
         case games = "Gry"
     }
 
@@ -71,11 +74,15 @@ struct HomeView: View {
         AppEntry(id: "password", name: "Hasła", icon: "key.fill", color: .indigo, category: .tools, destination: AnyView(PasswordGeneratorView())),
         AppEntry(id: "quotes", name: "Cytaty", icon: "text.quote", color: .brown, category: .tools, destination: AnyView(QuotesView())),
         AppEntry(id: "drawing", name: "Rysowanie", icon: "scribble.variable", color: .purple, category: .tools, destination: AnyView(DrawingView())),
+        AppEntry(id: "p2pchat", name: "Czat P2P", icon: "message.fill", color: .blue, category: .tools, destination: AnyView(P2PChatView())),
+        AppEntry(id: "courses", name: "Akademia", icon: "graduationcap.fill", color: .green, category: .learning, destination: AnyView(CoursesView())),
         AppEntry(id: "tictactoe", name: "Kółko i krzyżyk", icon: "gamecontroller.fill", color: .blue, category: .games, destination: AnyView(TicTacToeView())),
         AppEntry(id: "game2048", name: "2048", icon: "square.grid.2x2.fill", color: .orange, category: .games, destination: AnyView(Game2048View())),
         AppEntry(id: "memory", name: "Memory", icon: "brain.head.profile", color: .teal, category: .games, destination: AnyView(MemoryGameView())),
         AppEntry(id: "dice", name: "Kostka", icon: "die.face.5.fill", color: .indigo, category: .games, destination: AnyView(DiceView())),
-        AppEntry(id: "coin", name: "Moneta", icon: "dollarsign.circle.fill", color: .yellow, category: .games, destination: AnyView(CoinView()))
+        AppEntry(id: "coin", name: "Moneta", icon: "dollarsign.circle.fill", color: .yellow, category: .games, destination: AnyView(CoinView())),
+        AppEntry(id: "blockout", name: "Block Out", icon: "square.stack.3d.up.fill", color: .pink, category: .games, destination: AnyView(BlockOutView())),
+        AppEntry(id: "crashdrive", name: "CrashDrive 3D", icon: "car.fill", color: .red, category: .games, destination: AnyView(CrashDrive3DView()))
     ]
 
     private var filtered: [AppEntry] {
@@ -98,7 +105,7 @@ struct HomeView: View {
                         grid(filtered)
                     }
 
-                    Text("Everything v1.0")
+                    Text("Everything v1.1 — \(apps.count) mini-aplikacji")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                         .frame(maxWidth: .infinity)
@@ -2341,5 +2348,1514 @@ struct CoinView: View {
             stats.tails += 1
         }
         Store.save(stats, key: "everything.coin")
+    }
+}
+
+// MARK: - Akademia (kursy w stylu Duolingo: 10 kursów × 50 lekcji = 500 lekcji)
+
+struct WordPair {
+    let a: String
+    let b: String
+}
+
+struct CourseDef {
+    let name: String
+    let icon: String
+    let color: Color
+    let task: String
+    let isMath: Bool
+    let pairs: [WordPair]
+}
+
+enum LessonQuestion {
+    case choice(task: String, prompt: String, options: [String], correct: Int)
+    case trueFalse(statement: String, isTrue: Bool)
+    case match(left: [String], right: [String], solution: [Int])
+}
+
+extension LessonQuestion {
+    var isMatch: Bool {
+        if case .match = self { return true }
+        return false
+    }
+}
+
+struct CoursesProgress: Codable {
+    static let key = "everything.courses"
+    var xp: Int = 0
+    var done: [Int] = Array(repeating: 0, count: 10)
+}
+
+/// Prosty generator liczb pseudolosowych o ustalonym ziarnie
+/// (dzięki temu lekcja zawsze wygląda tak samo — postęp ma sens).
+struct SeededRandom {
+    private var state: UInt64
+
+    init(_ seed: UInt64) {
+        state = seed &+ 0x9E3779B97F4A7C15
+    }
+
+    mutating func next() -> UInt64 {
+        state = state &* 6364136223846793005 &+ 1442695040888963407
+        return state
+    }
+
+    mutating func int(_ bound: Int) -> Int {
+        guard bound > 1 else { return 0 }
+        return Int(next() % UInt64(bound))
+    }
+}
+
+extension Array {
+    mutating func mixSeeded(_ rng: inout SeededRandom) {
+        guard count > 1 else { return }
+        for i in stride(from: count - 1, through: 1, by: -1) {
+            swapAt(i, rng.int(i + 1))
+        }
+    }
+}
+
+enum CourseCatalog {
+    static let lessonsPerCourse = 50
+
+    static let courses: [CourseDef] = [
+        CourseDef(name: "Angielski", icon: "globe.desky", color: .blue, task: "Wybierz tłumaczenie", isMath: false, pairs: [
+            WordPair(a: "kot", b: "cat"), WordPair(a: "pies", b: "dog"), WordPair(a: "dom", b: "house"),
+            WordPair(a: "woda", b: "water"), WordPair(a: "książka", b: "book"), WordPair(a: "słońce", b: "sun"),
+            WordPair(a: "drzewo", b: "tree"), WordPair(a: "samochód", b: "car"), WordPair(a: "matka", b: "mother"),
+            WordPair(a: "ojciec", b: "father"), WordPair(a: "jabłko", b: "apple"), WordPair(a: "chleb", b: "bread"),
+            WordPair(a: "mleko", b: "milk"), WordPair(a: "ser", b: "cheese"), WordPair(a: "ptak", b: "bird"),
+            WordPair(a: "ryba", b: "fish"), WordPair(a: "kwiat", b: "flower"), WordPair(a: "noc", b: "night"),
+            WordPair(a: "dzień", b: "day"), WordPair(a: "ręka", b: "hand"), WordPair(a: "głowa", b: "head"),
+            WordPair(a: "oko", b: "eye"), WordPair(a: "ucho", b: "ear"), WordPair(a: "przyjaciel", b: "friend"),
+            WordPair(a: "szkoła", b: "school"), WordPair(a: "nauczyciel", b: "teacher"), WordPair(a: "stół", b: "table"),
+            WordPair(a: "krzesło", b: "chair"), WordPair(a: "okno", b: "window"), WordPair(a: "drzwi", b: "door"),
+            WordPair(a: "miasto", b: "city"), WordPair(a: "rzeka", b: "river")
+        ]),
+        CourseDef(name: "Niemiecki", icon: "globe.desky", color: .orange, task: "Wybierz tłumaczenie", isMath: false, pairs: [
+            WordPair(a: "kot", b: "Katze"), WordPair(a: "pies", b: "Hund"), WordPair(a: "dom", b: "Haus"),
+            WordPair(a: "woda", b: "Wasser"), WordPair(a: "książka", b: "Buch"), WordPair(a: "słońce", b: "Sonne"),
+            WordPair(a: "drzewo", b: "Baum"), WordPair(a: "samochód", b: "Auto"), WordPair(a: "matka", b: "Mutter"),
+            WordPair(a: "ojciec", b: "Vater"), WordPair(a: "jabłko", b: "Apfel"), WordPair(a: "chleb", b: "Brot"),
+            WordPair(a: "mleko", b: "Milch"), WordPair(a: "ser", b: "Käse"), WordPair(a: "ptak", b: "Vogel"),
+            WordPair(a: "ryba", b: "Fisch"), WordPair(a: "kwiat", b: "Blume"), WordPair(a: "noc", b: "Nacht"),
+            WordPair(a: "dzień", b: "Tag"), WordPair(a: "ręka", b: "Hand"), WordPair(a: "głowa", b: "Kopf"),
+            WordPair(a: "oko", b: "Auge"), WordPair(a: "przyjaciel", b: "Freund"), WordPair(a: "szkoła", b: "Schule"),
+            WordPair(a: "nauczyciel", b: "Lehrer"), WordPair(a: "stół", b: "Tisch"), WordPair(a: "krzesło", b: "Stuhl"),
+            WordPair(a: "okno", b: "Fenster"), WordPair(a: "drzwi", b: "Tür"), WordPair(a: "miasto", b: "Stadt")
+        ]),
+        CourseDef(name: "Hiszpański", icon: "globe.desky", color: .yellow, task: "Wybierz tłumaczenie", isMath: false, pairs: [
+            WordPair(a: "kot", b: "gato"), WordPair(a: "pies", b: "perro"), WordPair(a: "dom", b: "casa"),
+            WordPair(a: "woda", b: "agua"), WordPair(a: "książka", b: "libro"), WordPair(a: "słońce", b: "sol"),
+            WordPair(a: "drzewo", b: "árbol"), WordPair(a: "samochód", b: "coche"), WordPair(a: "matka", b: "madre"),
+            WordPair(a: "ojciec", b: "padre"), WordPair(a: "jabłko", b: "manzana"), WordPair(a: "chleb", b: "pan"),
+            WordPair(a: "mleko", b: "leche"), WordPair(a: "ser", b: "queso"), WordPair(a: "ptak", b: "pájaro"),
+            WordPair(a: "ryba", b: "pez"), WordPair(a: "kwiat", b: "flor"), WordPair(a: "noc", b: "noche"),
+            WordPair(a: "dzień", b: "día"), WordPair(a: "ręka", b: "mano"), WordPair(a: "głowa", b: "cabeza"),
+            WordPair(a: "oko", b: "ojo"), WordPair(a: "przyjaciel", b: "amigo"), WordPair(a: "szkoła", b: "escuela"),
+            WordPair(a: "nauczyciel", b: "maestro"), WordPair(a: "stół", b: "mesa"), WordPair(a: "krzesło", b: "silla"),
+            WordPair(a: "okno", b: "ventana"), WordPair(a: "drzwi", b: "puerta"), WordPair(a: "miasto", b: "ciudad")
+        ]),
+        CourseDef(name: "Matematyka", icon: "x.squareroot", color: .mint, task: "Wybierz wynik", isMath: true, pairs: []),
+        CourseDef(name: "Stolice świata", icon: "building.columns.fill", color: .indigo, task: "Wybierz stolicę", isMath: false, pairs: [
+            WordPair(a: "Polska", b: "Warszawa"), WordPair(a: "Niemcy", b: "Berlin"), WordPair(a: "Francja", b: "Paryż"),
+            WordPair(a: "Hiszpania", b: "Madryt"), WordPair(a: "Włochy", b: "Rzym"), WordPair(a: "Wielka Brytania", b: "Londyn"),
+            WordPair(a: "Rosja", b: "Moskwa"), WordPair(a: "Chiny", b: "Pekin"), WordPair(a: "Japonia", b: "Tokio"),
+            WordPair(a: "USA", b: "Waszyngton"), WordPair(a: "Kanada", b: "Ottawa"), WordPair(a: "Brazylia", b: "Brasília"),
+            WordPair(a: "Argentyna", b: "Buenos Aires"), WordPair(a: "Australia", b: "Canberra"), WordPair(a: "Egipt", b: "Kair"),
+            WordPair(a: "Grecja", b: "Ateny"), WordPair(a: "Portugalia", b: "Lizbona"), WordPair(a: "Szwecja", b: "Sztokholm"),
+            WordPair(a: "Norwegia", b: "Oslo"), WordPair(a: "Finlandia", b: "Helsinki"), WordPair(a: "Dania", b: "Kopenhaga"),
+            WordPair(a: "Czechy", b: "Praga"), WordPair(a: "Słowacja", b: "Bratysława"), WordPair(a: "Ukraina", b: "Kijów"),
+            WordPair(a: "Litwa", b: "Wilno"), WordPair(a: "Łotwa", b: "Ryga"), WordPair(a: "Estonia", b: "Tallinn"),
+            WordPair(a: "Węgry", b: "Budapeszt"), WordPair(a: "Austria", b: "Wiedeń"), WordPair(a: "Szwajcaria", b: "Berno"),
+            WordPair(a: "Turcja", b: "Ankara"), WordPair(a: "Indie", b: "Nowe Delhi")
+        ]),
+        CourseDef(name: "Flagi świata", icon: "flag.2.crossed.fill", color: .red, task: "Wybierz flagę", isMath: false, pairs: [
+            WordPair(a: "Polska", b: "🇵🇱"), WordPair(a: "Niemcy", b: "🇩🇪"), WordPair(a: "Francja", b: "🇫🇷"),
+            WordPair(a: "Hiszpania", b: "🇪🇸"), WordPair(a: "Włochy", b: "🇮🇹"), WordPair(a: "Wielka Brytania", b: "🇬🇧"),
+            WordPair(a: "Rosja", b: "🇷🇺"), WordPair(a: "Chiny", b: "🇨🇳"), WordPair(a: "Japonia", b: "🇯🇵"),
+            WordPair(a: "USA", b: "🇺🇸"), WordPair(a: "Kanada", b: "🇨🇦"), WordPair(a: "Brazylia", b: "🇧🇷"),
+            WordPair(a: "Argentyna", b: "🇦🇷"), WordPair(a: "Australia", b: "🇦🇺"), WordPair(a: "Egipt", b: "🇪🇬"),
+            WordPair(a: "Grecja", b: "🇬🇷"), WordPair(a: "Portugalia", b: "🇵🇹"), WordPair(a: "Szwecja", b: "🇸🇪"),
+            WordPair(a: "Norwegia", b: "🇳🇴"), WordPair(a: "Finlandia", b: "🇫🇮"), WordPair(a: "Dania", b: "🇩🇰"),
+            WordPair(a: "Czechy", b: "🇨🇿"), WordPair(a: "Słowacja", b: "🇸🇰"), WordPair(a: "Ukraina", b: "🇺🇦"),
+            WordPair(a: "Litwa", b: "🇱🇹"), WordPair(a: "Łotwa", b: "🇱🇻"), WordPair(a: "Estonia", b: "🇪🇪"),
+            WordPair(a: "Węgry", b: "🇭🇺")
+        ]),
+        CourseDef(name: "Chemia", icon: "atom", color: .green, task: "Wybierz symbol", isMath: false, pairs: [
+            WordPair(a: "Wodór", b: "H"), WordPair(a: "Hel", b: "He"), WordPair(a: "Lit", b: "Li"),
+            WordPair(a: "Węgiel", b: "C"), WordPair(a: "Azot", b: "N"), WordPair(a: "Tlen", b: "O"),
+            WordPair(a: "Fluor", b: "F"), WordPair(a: "Neon", b: "Ne"), WordPair(a: "Sód", b: "Na"),
+            WordPair(a: "Magnez", b: "Mg"), WordPair(a: "Aluminium", b: "Al"), WordPair(a: "Krzem", b: "Si"),
+            WordPair(a: "Fosfor", b: "P"), WordPair(a: "Siarka", b: "S"), WordPair(a: "Chlor", b: "Cl"),
+            WordPair(a: "Argon", b: "Ar"), WordPair(a: "Potas", b: "K"), WordPair(a: "Wapń", b: "Ca"),
+            WordPair(a: "Tytan", b: "Ti"), WordPair(a: "Chrom", b: "Cr"), WordPair(a: "Mangan", b: "Mn"),
+            WordPair(a: "Żelazo", b: "Fe"), WordPair(a: "Nikiel", b: "Ni"), WordPair(a: "Miedź", b: "Cu"),
+            WordPair(a: "Cynk", b: "Zn"), WordPair(a: "Arsen", b: "As"), WordPair(a: "Brom", b: "Br"),
+            WordPair(a: "Srebro", b: "Ag"), WordPair(a: "Cyna", b: "Sn"), WordPair(a: "Złoto", b: "Au")
+        ]),
+        CourseDef(name: "Historia", icon: "book.fill", color: .brown, task: "Wybierz datę", isMath: false, pairs: [
+            WordPair(a: "Chrzest Polski", b: "966"), WordPair(a: "Bitwa pod Grunwaldem", b: "1410"),
+            WordPair(a: "Odkrycie Ameryki przez Kolumba", b: "1492"), WordPair(a: "Konstytucja 3 Maja", b: "1791"),
+            WordPair(a: "Wybuch I wojny światowej", b: "1914"), WordPair(a: "Wybuch II wojny światowej", b: "1939"),
+            WordPair(a: "Koniec II wojny światowej", b: "1945"), WordPair(a: "Lądowanie na Księżycu (Apollo 11)", b: "1969"),
+            WordPair(a: "Upadek muru berlińskiego", b: "1989"), WordPair(a: "Powstanie Warszawskie", b: "1944"),
+            WordPair(a: "Bitwa pod Wiedniem", b: "1683"), WordPair(a: "Unia lubelska", b: "1569"),
+            WordPair(a: "Żarówka Edisona", b: "1879"), WordPair(a: "Rewolucja francuska", b: "1789"),
+            WordPair(a: "Deklaracja Niepodległości USA", b: "1776"), WordPair(a: "Pierwsza olimpiada nowożytna", b: "1896"),
+            WordPair(a: "Zatopienie Titanica", b: "1912"), WordPair(a: "Powstanie listopadowe", b: "1830"),
+            WordPair(a: "Polska w Unii Europejskiej", b: "2004"), WordPair(a: "Powstanie styczniowe", b: "1863"),
+            WordPair(a: "Pierwszy lot braci Wright", b: "1903"), WordPair(a: "Druk Gutenberga", b: "1450"),
+            WordPair(a: "Rewolucja rosyjska", b: "1917"), WordPair(a: "Zjazd gnieźnieński", b: "1000"),
+            WordPair(a: "Bitwa pod Legnicą", b: "1241"), WordPair(a: "Hołd pruski", b: "1525"),
+            WordPair(a: "Akademia Krakowska", b: "1364"), WordPair(a: "Traktat wersalski", b: "1919"),
+            WordPair(a: "Pandemia COVID-19", b: "2020")
+        ]),
+        CourseDef(name: "Biologia", icon: "leaf.fill", color: .teal, task: "Wybierz odpowiedź", isMath: false, pairs: [
+            WordPair(a: "Najmniejsza jednostka życia", b: "Komórka"), WordPair(a: "Magazyn DNA w komórce", b: "Jądro"),
+            WordPair(a: "Fabryka białka w komórce", b: "Rybosom"), WordPair(a: "Barwnik liści", b: "Chlorofil"),
+            WordPair(a: "Proces odżywiania roślin ze światła", b: "Fotosynteza"), WordPair(a: "Gaz pobierany przy fotosyntezie", b: "Dwutlenek węgla"),
+            WordPair(a: "Gaz wydzielany przez rośliny", b: "Tlen"), WordPair(a: "Narząd pompujący krew", b: "Serce"),
+            WordPair(a: "Największy narząd człowieka", b: "Skóra"), WordPair(a: "Liczba kości dorosłego człowieka", b: "206"),
+            WordPair(a: "Cząstka zakaźna bez własnych komórek", b: "Wirus"), WordPair(a: "Białka zwalczające wirusy", b: "Przeciwciała"),
+            WordPair(a: "Trwała zmiana w DNA", b: "Mutacja"), WordPair(a: "Komórka transportująca tlen", b: "Erytrocyt"),
+            WordPair(a: "Krwinka zwalczająca infekcje", b: "Leukocyt"), WordPair(a: "Zapas cukrów w wątrobie", b: "Glikogen"),
+            WordPair(a: "Cukier prosty z owoców", b: "Fruktoza"), WordPair(a: "Hormon obniżający poziom cukru", b: "Insulina"),
+            WordPair(a: "Gruczoł produkujący insulinę", b: "Trzustka"), WordPair(a: "Najdłuższa kość człowieka", b: "Kość udowa"),
+            WordPair(a: "Miejsce wymiany gazowej w płucach", b: "Pęcherzyki płucne"), WordPair(a: "Liczba chromosomów człowieka", b: "46")
+        ]),
+        CourseDef(name: "Astronomia", icon: "moon.stars.fill", color: .purple, task: "Wybierz odpowiedź", isMath: false, pairs: [
+            WordPair(a: "Planeta najbliżej Słońca", b: "Merkury"), WordPair(a: "Największa planeta", b: "Jowisz"),
+            WordPair(a: "Planeta z pierścieniami", b: "Saturn"), WordPair(a: "Czerwona planeta", b: "Mars"),
+            WordPair(a: "Trzecia planeta od Słońca", b: "Ziemia"), WordPair(a: "Gwiazda naszego układu", b: "Słońce"),
+            WordPair(a: "Naturalny satelita Ziemi", b: "Księżyc"), WordPair(a: "Najgorętsza planeta", b: "Wenus"),
+            WordPair(a: "Planeta obrócona na bok", b: "Uran"), WordPair(a: "Najdalsza planeta", b: "Neptun"),
+            WordPair(a: "Nasza galaktyka", b: "Droga Mleczna"), WordPair(a: "Wybuch gwiazdy", b: "Supernowa"),
+            WordPair(a: "Obiekt o gigantycznej grawitacji", b: "Czarna dziura"), WordPair(a: "Światło roku", b: "Rok świetlny"),
+            WordPair(a: "Kometa widywana co ~76 lat", b: "Halleya"), WordPair(a: "Czas obiegu Ziemi wokół Słońca", b: "365 dni"),
+            WordPair(a: "Pierwszy człowiek w kosmosie", b: "Gagarin"), WordPair(a: "Pierwszy człowiek na Księżycu", b: "Armstrong"),
+            WordPair(a: "Kosmiczny teleskop NASA (2021)", b: "Webb"), WordPair(a: "Krater na Księżycu powstaje przez", b: "Uderzenia meteorytów"),
+            WordPair(a: "Odległość Ziemia–Słońce", b: "150 mln km")
+        ])
+    ]
+
+    // MARK: Generowanie lekcji
+
+    static func makeLesson(course: Int, lesson: Int) -> [LessonQuestion] {
+        guard course >= 0, course < courses.count else { return [] }
+        let def = courses[course]
+        var rng = SeededRandom(UInt64(course * 9173 + lesson * 7919 + 41))
+        var qs: [LessonQuestion] = []
+        if def.isMath {
+            for _ in 0..<7 {
+                switch rng.int(3) {
+                case 0: qs.append(mathChoice(&rng, level: lesson + 1))
+                case 1: qs.append(mathTrueFalse(&rng, level: lesson + 1))
+                default: qs.append(mathMatch(&rng, level: lesson + 1))
+                }
+            }
+        } else {
+            let n = def.pairs.count
+            let unlocked = min(n, 5 + lesson)
+            for i in 0..<7 {
+                let idx = (i == 0 || i == 3) ? min(lesson, n - 1) : rng.int(unlocked)
+                switch rng.int(3) {
+                case 0: qs.append(bankChoice(def, idx, &rng))
+                case 1: qs.append(bankTrueFalse(def, idx, &rng))
+                default: qs.append(bankMatch(def, unlocked, &rng))
+                }
+            }
+        }
+        return qs
+    }
+
+    private static func bankChoice(_ def: CourseDef, _ idx: Int, _ rng: inout SeededRandom) -> LessonQuestion {
+        let pair = def.pairs[idx]
+        var options = [pair.b]
+        var tries = 0
+        while options.count < 4 && tries < 60 {
+            tries += 1
+            let candidate = def.pairs[rng.int(def.pairs.count)].b
+            if !options.contains(candidate) { options.append(candidate) }
+        }
+        options.mixSeeded(&rng)
+        return .choice(task: def.task, prompt: pair.a, options: options, correct: options.firstIndex(of: pair.b) ?? 0)
+    }
+
+    private static func bankTrueFalse(_ def: CourseDef, _ idx: Int, _ rng: inout SeededRandom) -> LessonQuestion {
+        let pair = def.pairs[idx]
+        let isTrue = rng.int(2) == 0
+        var shown = pair.b
+        if !isTrue {
+            var tries = 0
+            while tries < 30 {
+                tries += 1
+                let candidate = def.pairs[rng.int(def.pairs.count)].b
+                if candidate != pair.b { shown = candidate; break }
+            }
+        }
+        return .trueFalse(statement: "\(pair.a) → \(shown)", isTrue: isTrue)
+    }
+
+    private static func bankMatch(_ def: CourseDef, _ unlocked: Int, _ rng: inout SeededRandom) -> LessonQuestion {
+        let count = min(4, unlocked)
+        var chosen: [Int] = [rng.int(unlocked)]
+        var tries = 0
+        while chosen.count < count && tries < 60 {
+            tries += 1
+            let candidate = rng.int(unlocked)
+            if !chosen.contains(candidate) { chosen.append(candidate) }
+        }
+        let left = chosen.map { def.pairs[$0].a }
+        let right = chosen.map { def.pairs[$0].b }
+        var display = right
+        display.mixSeeded(&rng)
+        let solution = display.map { word in right.firstIndex(of: word) ?? 0 }
+        return .match(left: left, right: display, solution: solution)
+    }
+
+    private static func mathOperands(_ rng: inout SeededRandom, level: Int) -> (String, Int) {
+        if level <= 4 {
+            let a = 2 + rng.int(8 + level * 2)
+            let b = 2 + rng.int(8 + level * 2)
+            return ("\(a) + \(b)", a + b)
+        } else if level <= 8 {
+            let a = 10 + rng.int(20 + level * 3)
+            let b = 2 + rng.int(max(2, a - 3))
+            return ("\(a) − \(b)", a - b)
+        } else {
+            let a = 2 + rng.int(10)
+            let b = 2 + rng.int(12)
+            return ("\(a) × \(b)", a * b)
+        }
+    }
+
+    private static func mathChoice(_ rng: inout SeededRandom, level: Int) -> LessonQuestion {
+        let (text, answer) = mathOperands(&rng, level: level)
+        var options = ["\(answer)"]
+        var tries = 0
+        while options.count < 4 && tries < 60 {
+            tries += 1
+            let candidate = answer + rng.int(15) - 7
+            if candidate != answer && candidate >= 0 && !options.contains("\(candidate)") {
+                options.append("\(candidate)")
+            }
+        }
+        options.mixSeeded(&rng)
+        return .choice(task: "Wybierz wynik", prompt: text + " = ?", options: options, correct: options.firstIndex(of: "\(answer)") ?? 0)
+    }
+
+    private static func mathTrueFalse(_ rng: inout SeededRandom, level: Int) -> LessonQuestion {
+        let (text, answer) = mathOperands(&rng, level: level)
+        let isTrue = rng.int(2) == 0
+        var shown = answer
+        if !isTrue {
+            shown = answer + (rng.int(2) == 0 ? 1 : -1)
+            if shown < 0 { shown = answer + 2 }
+        }
+        return .trueFalse(statement: "\(text) = \(shown)", isTrue: isTrue)
+    }
+
+    private static func mathMatch(_ rng: inout SeededRandom, level: Int) -> LessonQuestion {
+        var left: [String] = []
+        var right: [String] = []
+        var tries = 0
+        while left.count < 4 && tries < 80 {
+            tries += 1
+            let (text, answer) = mathOperands(&rng, level: level)
+            if !right.contains("\(answer)") {
+                left.append(text)
+                right.append("\(answer)")
+            }
+        }
+        var display = right
+        display.mixSeeded(&rng)
+        let solution = display.map { word in right.firstIndex(of: word) ?? 0 }
+        return .match(left: left, right: display, solution: solution)
+    }
+}
+
+// MARK: Ekran listy kursów
+
+struct CoursesView: View {
+    @State private var progress = CoursesProgress()
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                xpCard
+                ForEach(CourseCatalog.courses.indices, id: \.self) { i in
+                    courseCard(i)
+                }
+            }
+            .padding()
+        }
+        .navigationTitle("Akademia")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            progress = Store.load(CoursesProgress.self, key: CoursesProgress.key) ?? CoursesProgress()
+        }
+    }
+
+    private var xpCard: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "bolt.fill")
+                .font(.title2)
+                .foregroundStyle(.yellow)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Twoje XP: \(progress.xp)")
+                    .font(.headline)
+                Text("\(CourseCatalog.courses.count) kursów × \(CourseCatalog.lessonsPerCourse) lekcji")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding()
+        .cardBackground()
+    }
+
+    private func courseCard(_ i: Int) -> some View {
+        let def = CourseCatalog.courses[i]
+        let doneCount = i < progress.done.count ? progress.done[i] : 0
+        return NavigationLink(destination: CourseLessonsView(courseIndex: i)) {
+            HStack(spacing: 12) {
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(def.color.gradient)
+                    .frame(width: 44, height: 44)
+                    .overlay(Image(systemName: def.icon).foregroundStyle(.white))
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(def.name).font(.headline).foregroundStyle(.primary)
+                    ProgressView(value: Double(doneCount), total: Double(CourseCatalog.lessonsPerCourse))
+                        .tint(def.color)
+                    Text("\(doneCount)/\(CourseCatalog.lessonsPerCourse) lekcji")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+            }
+            .padding()
+            .cardBackground()
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: Ekran ścieżki lekcji (50 kółek)
+
+struct CourseLessonsView: View {
+    let courseIndex: Int
+
+    @State private var doneCount = 0
+    @State private var xp = 0
+
+    private var course: CourseDef { CourseCatalog.courses[courseIndex] }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                headerCard
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 5), spacing: 12) {
+                    ForEach(0..<CourseCatalog.lessonsPerCourse, id: \.self) { l in
+                        lessonCell(l)
+                    }
+                }
+            }
+            .padding()
+        }
+        .navigationTitle(course.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { refresh() }
+    }
+
+    private var headerCard: some View {
+        HStack {
+            Image(systemName: "bolt.fill").foregroundStyle(.yellow)
+            Text("XP: \(xp)").font(.headline)
+            Spacer()
+            Text("Ukończone: \(doneCount)/\(CourseCatalog.lessonsPerCourse)")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .padding()
+        .cardBackground()
+    }
+
+    private func refresh() {
+        let progress = Store.load(CoursesProgress.self, key: CoursesProgress.key) ?? CoursesProgress()
+        xp = progress.xp
+        doneCount = courseIndex < progress.done.count ? progress.done[courseIndex] : 0
+    }
+
+    @ViewBuilder private func lessonCell(_ l: Int) -> some View {
+        if l <= doneCount {
+            NavigationLink(destination: LessonView(courseIndex: courseIndex, lessonIndex: l)) {
+                VStack(spacing: 4) {
+                    Circle()
+                        .fill(l < doneCount ? course.color : course.color.opacity(0.45))
+                        .frame(width: 44, height: 44)
+                        .overlay(
+                            Image(systemName: l < doneCount ? "checkmark" : "play.fill")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(.white)
+                        )
+                    Text("\(l + 1)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .buttonStyle(.plain)
+        } else {
+            VStack(spacing: 4) {
+                Circle()
+                    .fill(Color.secondary.opacity(0.15))
+                    .frame(width: 44, height: 44)
+                    .overlay(
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 14))
+                            .foregroundStyle(.secondary)
+                    )
+                Text("\(l + 1)")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+        }
+    }
+}
+
+// MARK: Rozgrywka lekcji
+
+struct LessonView: View {
+    let courseIndex: Int
+    let lessonIndex: Int
+    let questions: [LessonQuestion]
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var qi = 0
+    @State private var picked: Int?
+    @State private var checked = false
+    @State private var correctCount = 0
+    @State private var finished = false
+
+    init(courseIndex: Int, lessonIndex: Int) {
+        self.courseIndex = courseIndex
+        self.lessonIndex = lessonIndex
+        self.questions = CourseCatalog.makeLesson(course: courseIndex, lesson: lessonIndex)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            progressHeader
+            if finished {
+                summary
+            } else {
+                questionArea
+                Spacer(minLength: 12)
+                footer
+            }
+        }
+        .navigationTitle("Lekcja \(lessonIndex + 1)")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var progressHeader: some View {
+        VStack(spacing: 6) {
+            ProgressView(value: Double(min(qi + 1, questions.count)), total: Double(questions.count))
+                .tint(.green)
+            Text("\(min(qi + 1, questions.count))/\(questions.count)")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal)
+        .padding(.top, 8)
+    }
+
+    @ViewBuilder private var questionArea: some View {
+        switch questions[qi] {
+        case .choice(let task, let prompt, let options, let correct):
+            ChoiceQuestionView(task: task, prompt: prompt, options: options, correct: correct,
+                               picked: $picked, checked: $checked)
+        case .trueFalse(let statement, let isTrue):
+            TrueFalseQuestionView(statement: statement, isTrue: isTrue,
+                                  picked: $picked, checked: $checked)
+        case .match(let left, let right, let solution):
+            MatchQuestionView(left: left, right: right, solution: solution, onSolved: {
+                correctCount += 1
+                goNext()
+            })
+            .id(qi)
+        }
+    }
+
+    @ViewBuilder private var footer: some View {
+        if questions[qi].isMatch {
+            Text("Połącz wszystkie pary")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 20)
+        } else if checked {
+            let correctNow = isCurrentCorrect
+            HStack(spacing: 10) {
+                Image(systemName: correctNow ? "checkmark.circle.fill" : "xmark.circle.fill")
+                    .foregroundStyle(correctNow ? Color.green : Color.red)
+                Text(correctNow ? "Dobrze!" : "Poprawna odpowiedź jest podświetlona")
+                    .font(.subheadline)
+                Spacer()
+                Button("Dalej") { advance() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(correctNow ? .green : .orange)
+            }
+            .padding()
+            .background(correctNow ? Color.green.opacity(0.12) : Color.red.opacity(0.1),
+                        in: RoundedRectangle(cornerRadius: 14))
+            .padding(.horizontal)
+            .padding(.bottom, 8)
+        } else {
+            Text("Wybierz odpowiedź")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 20)
+        }
+    }
+
+    private var isCurrentCorrect: Bool {
+        switch questions[qi] {
+        case .choice(_, _, _, let correct):
+            return picked == correct
+        case .trueFalse(_, let isTrue):
+            return (picked == 0) == isTrue
+        case .match:
+            return true
+        }
+    }
+
+    private var summary: some View {
+        VStack(spacing: 14) {
+            Text("🎉").font(.system(size: 64))
+            Text("Lekcja ukończona!")
+                .font(.title.bold())
+            Text("+10 XP")
+                .font(.title3)
+                .foregroundStyle(.green)
+            Text("Poprawne odpowiedzi: \(correctCount)/\(questions.count)")
+                .foregroundStyle(.secondary)
+            Button("Zakończ") { dismiss() }
+                .buttonStyle(.borderedProminent)
+                .tint(.green)
+                .padding(.top, 8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func advance() {
+        if isCurrentCorrect { correctCount += 1 }
+        goNext()
+    }
+
+    private func goNext() {
+        picked = nil
+        checked = false
+        if qi + 1 >= questions.count {
+            finish()
+        } else {
+            qi += 1
+        }
+    }
+
+    private func finish() {
+        var progress = Store.load(CoursesProgress.self, key: CoursesProgress.key) ?? CoursesProgress()
+        while progress.done.count < CourseCatalog.courses.count {
+            progress.done.append(0)
+        }
+        progress.done[courseIndex] = max(progress.done[courseIndex], lessonIndex + 1)
+        progress.xp += 10
+        Store.save(progress, key: CoursesProgress.key)
+        finished = true
+    }
+}
+
+// MARK: Pytanie typu „wybór wielokrotny"
+
+struct ChoiceQuestionView: View {
+    let task: String
+    let prompt: String
+    let options: [String]
+    let correct: Int
+
+    @Binding var picked: Int?
+    @Binding var checked: Bool
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text(task)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Text(prompt)
+                .font(.title2.bold())
+                .multilineTextAlignment(.center)
+                .padding(.horizontal)
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                ForEach(options.indices, id: \.self) { i in
+                    option(i)
+                }
+            }
+            .padding(.horizontal)
+        }
+    }
+
+    private func option(_ i: Int) -> some View {
+        let isPicked = picked == i
+        let bg: Color = {
+            if checked {
+                if i == correct { return .green }
+                return isPicked ? .red : Color.secondary.opacity(0.15)
+            }
+            return isPicked ? Color.blue.opacity(0.85) : Color.secondary.opacity(0.15)
+        }()
+        let showWhite = checked ? (i == correct || isPicked) : isPicked
+        return Button {
+            guard !checked else { return }
+            picked = i
+            checked = true
+        } label: {
+            Text(options[i])
+                .font(.body.bold())
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .padding(.horizontal, 8)
+                .background(bg, in: RoundedRectangle(cornerRadius: 12))
+                .foregroundStyle(showWhite ? Color.white : Color.primary)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: Pytanie typu „prawda / fałsz"
+
+struct TrueFalseQuestionView: View {
+    let statement: String
+    let isTrue: Bool
+
+    @Binding var picked: Int?
+    @Binding var checked: Bool
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text("Czy ta para jest poprawna?")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Text(statement)
+                .font(.title3.bold())
+                .multilineTextAlignment(.center)
+                .padding(.horizontal)
+            HStack(spacing: 12) {
+                bigButton(title: "Prawda", index: 0)
+                bigButton(title: "Fałsz", index: 1)
+            }
+            .padding(.horizontal)
+        }
+    }
+
+    private func bigButton(title: String, index: Int) -> some View {
+        let isPicked = picked == index
+        let isCorrectAnswer = (index == 0) == isTrue
+        let bg: Color = {
+            if checked {
+                if isCorrectAnswer { return .green }
+                return isPicked ? .red : Color.secondary.opacity(0.15)
+            }
+            return isPicked ? Color.blue.opacity(0.85) : Color.secondary.opacity(0.15)
+        }()
+        let showWhite = checked ? (isPicked || isCorrectAnswer) : isPicked
+        return Button {
+            guard !checked else { return }
+            picked = index
+            checked = true
+        } label: {
+            Text(title)
+                .font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .background(bg, in: RoundedRectangle(cornerRadius: 14))
+                .foregroundStyle(showWhite ? Color.white : Color.primary)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: Pytanie typu „połącz pary"
+
+struct MatchQuestionView: View {
+    let left: [String]
+    let right: [String]
+    let solution: [Int]
+    var onSolved: () -> Void
+
+    @State private var selectedLeft: Int?
+    @State private var solvedRight: Set<Int> = []
+    @State private var wrongRight: Int?
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text("Połącz pary")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            HStack(alignment: .top, spacing: 16) {
+                VStack(spacing: 10) {
+                    ForEach(left.indices, id: \.self) { i in
+                        cell(text: left[i], color: colorFor(leftSolved: isLeftSolved(i),
+                                                            highlighted: selectedLeft == i,
+                                                            wrong: false),
+                             dimmed: isLeftSolved(i))
+                            .onTapGesture {
+                                guard !isLeftSolved(i) else { return }
+                                selectedLeft = i
+                            }
+                    }
+                }
+                VStack(spacing: 10) {
+                    ForEach(right.indices, id: \.self) { j in
+                        cell(text: right[j], color: colorFor(leftSolved: solvedRight.contains(j),
+                                                            highlighted: false,
+                                                            wrong: wrongRight == j),
+                             dimmed: solvedRight.contains(j))
+                            .onTapGesture { handleTap(j) }
+                    }
+                }
+            }
+            .padding(.horizontal)
+        }
+    }
+
+    private func isLeftSolved(_ i: Int) -> Bool {
+        for j in solution.indices where solution[j] == i {
+            if solvedRight.contains(j) { return true }
+        }
+        return false
+    }
+
+    private func colorFor(leftSolved: Bool, highlighted: Bool, wrong: Bool) -> Color {
+        if leftSolved { return .green }
+        if wrong { return .red }
+        if highlighted { return Color.blue.opacity(0.85) }
+        return Color.secondary.opacity(0.15)
+    }
+
+    private func cell(text: String, color: Color, dimmed: Bool) -> some View {
+        Text(text)
+            .font(.footnote.weight(.semibold))
+            .lineLimit(2)
+            .minimumScaleFactor(0.7)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .padding(.horizontal, 6)
+            .background(color, in: RoundedRectangle(cornerRadius: 12))
+            .foregroundStyle(dimmed ? Color.white : Color.primary)
+            .opacity(dimmed ? 0.55 : 1)
+    }
+
+    private func handleTap(_ j: Int) {
+        guard !solvedRight.contains(j), let sel = selectedLeft else { return }
+        if solution[j] == sel {
+            solvedRight.insert(j)
+            selectedLeft = nil
+            if solvedRight.count == left.count {
+                onSolved()
+            }
+        } else {
+            wrongRight = j
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                wrongRight = nil
+            }
+        }
+    }
+}
+
+// MARK: - CrashDrive 3D (gra 3D ze zderzeniami, sterowanie dotykowe)
+
+final class CrashDriveWorld: NSObject, ObservableObject, SCNPhysicsContactDelegate {
+    static let bestKey = "everything.crashdrive.best"
+
+    let scene = SCNScene()
+    let cameraNode = SCNNode()
+
+    @Published var score = 0
+    @Published var speedKmh = 0
+
+    private let carNode = SCNNode()
+    private var rng = SeededRandom(20240601)
+    private var joyX: Float = 0
+    private var joyY: Float = 0
+
+    override init() {
+        super.init()
+        buildWorld()
+    }
+
+    func setJoystick(x: Float, y: Float) {
+        joyX = x
+        joyY = y
+    }
+
+    func clearJoystick() {
+        joyX = 0
+        joyY = 0
+    }
+
+    func resetCar() {
+        carNode.position = SCNVector3(0, 1.0, 20)
+        carNode.eulerAngles = SCNVector3(0, 0, 0)
+        carNode.physicsBody?.velocity = SCNVector3(0, 0, 0)
+        carNode.physicsBody?.angularVelocity = SCNVector4(0, 0, 0, 0)
+    }
+
+    /// Wywoływane 30×/s z SwiftUI — steruje fizyką według pozycji joysticka.
+    func tick() {
+        guard let body = carNode.physicsBody else { return }
+        let vx = body.velocity.x
+        let vz = body.velocity.z
+        let speed = Float(sqrt(Double(vx * vx + vz * vz)))
+        let kmh = Int(speed * 3.2)
+        if kmh != speedKmh { speedKmh = kmh }
+
+        let front = carNode.simdWorldFront
+        if joyY > 0.08 {
+            if speed < 26 {
+                let f = 24 * joyY * (1 - speed / 30)
+                body.applyForce(SCNVector3(front.x * f, 0, front.z * f), asImpulse: false)
+            }
+        } else if joyY < -0.08 {
+            let f = 14 * (-joyY)
+            body.applyForce(SCNVector3(-front.x * f, 0, -front.z * f), asImpulse: false)
+        }
+        if abs(joyX) > 0.08 && speed > 0.4 {
+            body.angularVelocity = SCNVector4(0, 1, 0, -joyX * min(2.8, speed / 4))
+        }
+        let p = carNode.position
+        cameraNode.position = SCNVector3(p.x, p.y + 8.5, p.z + 13)
+        cameraNode.look(at: carNode.position)
+    }
+
+    // MARK: Budowa sceny
+
+    private func buildWorld() {
+        scene.background.contents = UIColor(red: 0.42, green: 0.7, blue: 0.97, alpha: 1)
+
+        let ambient = SCNNode()
+        ambient.light = SCNLight()
+        ambient.light?.type = .ambient
+        ambient.light?.intensity = 350
+        scene.rootNode.addChildNode(ambient)
+
+        let sun = SCNNode()
+        sun.light = SCNLight()
+        sun.light?.type = .directional
+        sun.light?.castsShadow = true
+        sun.eulerAngles = SCNVector3(-Float.pi / 3, Float.pi / 4, 0)
+        scene.rootNode.addChildNode(sun)
+
+        // podłoże
+        let ground = SCNNode(geometry: SCNBox(width: 100, height: 0.4, length: 100, chamferRadius: 0))
+        ground.geometry?.firstMaterial?.diffuse.contents = UIColor(red: 0.32, green: 0.72, blue: 0.38, alpha: 1)
+        ground.position = SCNVector3(0, -0.2, 0)
+        ground.physicsBody = SCNPhysicsBody.static()
+        ground.physicsBody?.friction = 1.4
+        scene.rootNode.addChildNode(ground)
+
+        // asfalt — dwa krzyżujące się pasy
+        let roadA = SCNNode(geometry: SCNBox(width: 10, height: 0.12, length: 100, chamferRadius: 0))
+        roadA.geometry?.firstMaterial?.diffuse.contents = UIColor(white: 0.22, alpha: 1)
+        roadA.position = SCNVector3(0, 0.06, 0)
+        scene.rootNode.addChildNode(roadA)
+
+        let roadB = SCNNode(geometry: SCNBox(width: 100, height: 0.12, length: 10, chamferRadius: 0))
+        roadB.geometry?.firstMaterial?.diffuse.contents = UIColor(white: 0.22, alpha: 1)
+        roadB.position = SCNVector3(0, 0.05, 0)
+        scene.rootNode.addChildNode(roadB)
+
+        // ściany areny
+        let wallColor = UIColor(red: 0.9, green: 0.35, blue: 0.25, alpha: 1)
+        let wallPositions: [SCNVector3] = [
+            SCNVector3(0, 1, -50), SCNVector3(0, 1, 50),
+            SCNVector3(-50, 1, 0), SCNVector3(50, 1, 0)
+        ]
+        for (i, pos) in wallPositions.enumerated() {
+            let horizontal = i < 2
+            let wall = SCNNode(geometry: SCNBox(width: horizontal ? 102 : 1.2,
+                                                height: 2.4,
+                                                length: horizontal ? 1.2 : 102,
+                                                chamferRadius: 0))
+            wall.geometry?.firstMaterial?.diffuse.contents = wallColor
+            wall.position = pos
+            wall.physicsBody = SCNPhysicsBody.static()
+            scene.rootNode.addChildNode(wall)
+        }
+
+        // skrzynie do rozbijania (ciała dynamiczne — realne kolizje)
+        for _ in 0..<10 {
+            let crate = SCNNode(geometry: SCNBox(width: 1.4, height: 1.4, length: 1.4, chamferRadius: 0.05))
+            crate.geometry?.firstMaterial?.diffuse.contents = UIColor(red: 0.85, green: 0.62, blue: 0.3, alpha: 1)
+            crate.position = SCNVector3(Float(rng.int(70) - 35), 1.2, Float(rng.int(70) - 35))
+            crate.physicsBody = SCNPhysicsBody.dynamic()
+            crate.physicsBody?.mass = 2
+            crate.physicsBody?.restitution = 0.4
+            scene.rootNode.addChildNode(crate)
+        }
+
+        // świecące obręcze do zbierania
+        for _ in 0..<6 {
+            let ring = SCNNode(geometry: SCNTorus(ringRadius: 1.3, pipeRadius: 0.2))
+            if let m = ring.geometry?.firstMaterial {
+                m.diffuse.contents = UIColor.systemYellow
+                m.emission.contents = UIColor.systemYellow
+            }
+            ring.name = "ring"
+            ring.position = SCNVector3(Float(rng.int(70) - 35), 1.6, Float(rng.int(70) - 35))
+            ring.physicsBody = SCNPhysicsBody.static()
+            ring.physicsBody?.categoryBitMask = 2
+            ring.physicsBody?.contactTestBitMask = 1
+            scene.rootNode.addChildNode(ring)
+        }
+
+        buildCar()
+        buildCamera()
+        scene.physicsWorld.contactDelegate = self
+    }
+
+    private func buildCar() {
+        let body = SCNNode(geometry: SCNBox(width: 1.7, height: 0.6, length: 3.4, chamferRadius: 0.15))
+        if let m = body.geometry?.firstMaterial {
+            m.diffuse.contents = UIColor.systemRed
+            m.metalness.contents = 0.6
+            m.roughness.contents = 0.3
+        }
+        body.position = SCNVector3(0, 0.1, 0)
+
+        let cabin = SCNNode(geometry: SCNBox(width: 1.3, height: 0.55, length: 1.5, chamferRadius: 0.1))
+        cabin.geometry?.firstMaterial?.diffuse.contents = UIColor(white: 0.15, alpha: 1)
+        cabin.position = SCNVector3(0, 0.55, -0.2)
+        body.addChildNode(cabin)
+
+        let wheelSpots: [(Float, Float)] = [(-0.85, 1.1), (0.85, 1.1), (-0.85, -1.1), (0.85, -1.1)]
+        for (x, z) in wheelSpots {
+            let wheel = SCNNode(geometry: SCNCylinder(radius: 0.36, height: 0.25))
+            wheel.geometry?.firstMaterial?.diffuse.contents = UIColor(white: 0.1, alpha: 1)
+            wheel.eulerAngles = SCNVector3(0, 0, Float.pi / 2)
+            wheel.position = SCNVector3(x, -0.25, z)
+            body.addChildNode(wheel)
+        }
+
+        carNode.addChildNode(body)
+        carNode.position = SCNVector3(0, 1.0, 20)
+        carNode.physicsBody = SCNPhysicsBody.dynamic()
+        carNode.physicsBody?.mass = 5
+        carNode.physicsBody?.damping = 0.25
+        carNode.physicsBody?.angularDamping = 0.7
+        carNode.physicsBody?.allowsResting = false
+        carNode.physicsBody?.categoryBitMask = 1
+        carNode.physicsBody?.contactTestBitMask = 2
+        carNode.physicsBody?.centerOfMassOffset = SCNVector3(0, -0.5, 0)
+        scene.rootNode.addChildNode(carNode)
+    }
+
+    private func buildCamera() {
+        cameraNode.camera = SCNCamera()
+        cameraNode.camera?.fieldOfView = 60
+        cameraNode.position = SCNVector3(0, 10, 33)
+        cameraNode.look(at: carNode.position)
+        scene.rootNode.addChildNode(cameraNode)
+    }
+
+    private func respawn(_ ring: SCNNode) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+            ring.position = SCNVector3(Float(self.rng.int(70) - 35), 1.6, Float(self.rng.int(70) - 35))
+            ring.isHidden = false
+        }
+    }
+}
+
+extension CrashDriveWorld {
+    func physicsWorld(_ world: SCNPhysicsWorld, didBegin contact: SCNPhysicsContact) {
+        var hitRing: SCNNode?
+        if contact.nodeA.name == "ring" && !contact.nodeA.isHidden { hitRing = contact.nodeA }
+        else if contact.nodeB.name == "ring" && !contact.nodeB.isHidden { hitRing = contact.nodeB }
+        guard let ring = hitRing else { return }
+        ring.isHidden = true
+        respawn(ring)
+        DispatchQueue.main.async {
+            self.score += 1
+        }
+    }
+}
+
+struct CrashDrive3DView: View {
+    @StateObject private var world = CrashDriveWorld()
+    @State private var best = Store.load(Int.self, key: CrashDriveWorld.bestKey) ?? 0
+    @State private var knob: CGSize = .zero
+    private let driveTimer = Timer.publish(every: 1.0 / 30.0, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        ZStack {
+            SceneView(scene: world.scene, pointOfView: world.cameraNode,
+                      options: [], antialiasingMode: .multisampling2X)
+                .ignoresSafeArea()
+            VStack {
+                hud
+                Spacer()
+                HStack {
+                    Spacer()
+                    joystick
+                    Spacer()
+                }
+                .padding(.bottom, 30)
+            }
+        }
+        .navigationTitle("CrashDrive 3D")
+        .navigationBarTitleDisplayMode(.inline)
+        .onReceive(driveTimer) { _ in world.tick() }
+        .onReceive(world.$score) { value in
+            if value > best {
+                best = value
+                Store.save(value, key: CrashDriveWorld.bestKey)
+            }
+        }
+    }
+
+    private var hud: some View {
+        HStack {
+            Text("⭐ \(world.score)   🏆 \(best)   🚀 \(world.speedKmh) km/h")
+                .font(.subheadline.bold())
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(.ultraThinMaterial, in: Capsule())
+            Spacer()
+            Button {
+                world.resetCar()
+            } label: {
+                Image(systemName: "arrow.counterclockwise")
+                    .font(.body.bold())
+                    .padding(10)
+                    .background(.ultraThinMaterial, in: Circle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal)
+    }
+
+    private var joystick: some View {
+        ZStack {
+            Circle()
+                .fill(.ultraThinMaterial)
+                .frame(width: 132, height: 132)
+                .overlay(Circle().stroke(.white.opacity(0.7), lineWidth: 2))
+            Circle()
+                .fill(Color.blue.gradient)
+                .frame(width: 58, height: 58)
+                .offset(knob)
+                .shadow(radius: 4)
+        }
+        .gesture(
+            DragGesture(minimumDistance: 1)
+                .onChanged { value in
+                    let maxR: CGFloat = 46
+                    var t = value.translation
+                    let len = sqrt(t.width * t.width + t.height * t.height)
+                    if len > maxR {
+                        t = CGSize(width: t.width / len * maxR, height: t.height / len * maxR)
+                    }
+                    knob = t
+                    world.setJoystick(x: Float(t.width / maxR), y: Float(-t.height / maxR))
+                }
+                .onEnded { _ in
+                    knob = .zero
+                    world.clearJoystick()
+                }
+        )
+    }
+}
+
+// MARK: - Block Out (sortowanie kolorów w probówkach)
+
+struct BlockOutView: View {
+    static let levelKey = "everything.blockout.level"
+    static let capacity = 4
+    static let palette: [Color] = [.red, .blue, .green, .orange, .purple, .yellow, .pink]
+
+    @State private var level = Store.load(Int.self, key: BlockOutView.levelKey) ?? 1
+    @State private var tubes: [[Int]] = []
+    @State private var selected: Int?
+    @State private var history: [[[Int]]] = []
+    @State private var won = false
+
+    var body: some View {
+        VStack(spacing: 16) {
+            toolbar
+            tubesGrid
+            if won { winCard }
+            Spacer(minLength: 0)
+        }
+        .padding()
+        .navigationTitle("Block Out")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            if tubes.isEmpty { newGame() }
+        }
+    }
+
+    private var toolbar: some View {
+        HStack {
+            Text("Poziom \(level)")
+                .font(.headline)
+            Spacer()
+            Button {
+                if let last = history.popLast() { tubes = last; selected = nil }
+            } label: {
+                Image(systemName: "arrow.uturn.backward")
+            }
+            .buttonStyle(.bordered)
+            .disabled(history.isEmpty)
+            Button {
+                newGame()
+            } label: {
+                Image(systemName: "arrow.counterclockwise")
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+
+    private var tubesGrid: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 62))], spacing: 14) {
+            ForEach(tubes.indices, id: \.self) { i in
+                tubeView(i)
+            }
+        }
+    }
+
+    private var winCard: some View {
+        VStack(spacing: 10) {
+            Text("🎉")
+                .font(.system(size: 44))
+            Text("Ułożone!")
+                .font(.title2.bold())
+            Text("Poziom \(level) zaliczony")
+                .foregroundStyle(.secondary)
+            Button("Następny poziom") {
+                level += 1
+                Store.save(level, key: BlockOutView.levelKey)
+                won = false
+                newGame()
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.pink)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity)
+        .cardBackground()
+    }
+
+    private func tubeView(_ i: Int) -> some View {
+        let blocks = tubes[i]
+        return Button {
+            tap(i)
+        } label: {
+            ZStack {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.primary.opacity(0.04))
+                    .frame(width: 54, height: 122)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(selected == i ? Color.blue : Color.secondary.opacity(0.45),
+                            lineWidth: selected == i ? 3 : 1.5)
+                    .frame(width: 54, height: 122)
+                VStack(spacing: 4) {
+                    ForEach(Array(blocks.reversed().enumerated()), id: \.offset) { _, c in
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(BlockOutView.palette[c].gradient)
+                            .frame(width: 40, height: 24)
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: Logika gry
+
+    private func newGame() {
+        var rng = SeededRandom(UInt64(level * 7919 + 13))
+        let colorCount = min(3 + (level - 1) / 2, BlockOutView.palette.count)
+        var pool: [Int] = []
+        for c in 0..<colorCount {
+            pool.append(contentsOf: [c, c, c, c])
+        }
+        pool.mixSeeded(&rng)
+        tubes = []
+        for i in 0..<colorCount {
+            let start = i * 4
+            tubes.append(Array(pool[start..<(start + 4)]))
+        }
+        tubes.append([])
+        tubes.append([])
+        selected = nil
+        history = []
+    }
+
+    private func tap(_ i: Int) {
+        guard !won, i < tubes.count else { return }
+        if let s = selected {
+            if s == i {
+                selected = nil
+            } else if canMove(from: s, to: i) {
+                history.append(tubes)
+                var next = tubes
+                let block = next[s].removeLast()
+                next[i].append(block)
+                tubes = next
+                selected = nil
+                if isWon() {
+                    Store.save(max(level + 1, Store.load(Int.self, key: BlockOutView.levelKey) ?? 0),
+                               key: BlockOutView.levelKey)
+                    won = true
+                }
+            } else if !tubes[i].isEmpty {
+                selected = i
+            } else {
+                selected = nil
+            }
+        } else if !tubes[i].isEmpty {
+            selected = i
+        }
+    }
+
+    private func canMove(from: Int, to: Int) -> Bool {
+        guard !tubes[from].isEmpty, tubes[to].count < BlockOutView.capacity else { return false }
+        if tubes[to].isEmpty { return true }
+        return tubes[to].last == tubes[from].last
+    }
+
+    private func isWon() -> Bool {
+        tubes.allSatisfy { tube in
+            tube.isEmpty || (tube.count == BlockOutView.capacity && tube.allSatisfy { $0 == tube.first })
+        }
+    }
+}
+
+// MARK: - Czat P2P (MultipeerConnectivity — Wi-Fi/Bluetooth, bez internetu)
+
+struct ChatMessage: Identifiable, Codable, Equatable {
+    let id: UUID
+    let sender: String
+    let text: String
+    let isMine: Bool
+}
+
+final class ChatService: NSObject, ObservableObject {
+    static let serviceType = "everything-p2p"
+
+    @Published var messages: [ChatMessage] = []
+    @Published var connectedNames: [String] = []
+
+    private let myPeer = MCPeerID(displayName: UIDevice.current.name)
+    private var session: MCSession?
+    private var advertiser: MCNearbyServiceAdvertiser?
+    private var browser: MCNearbyServiceBrowser?
+    private var started = false
+
+    func start() {
+        guard !started else { return }
+        started = true
+        let session = MCSession(peer: myPeer, securityIdentity: nil, encryptionPreference: .required)
+        session.delegate = self
+        let advertiser = MCNearbyServiceAdvertiser(peer: myPeer, discoveryInfo: nil, serviceType: Self.serviceType)
+        advertiser.delegate = self
+        let browser = MCNearbyServiceBrowser(peer: myPeer, serviceType: Self.serviceType)
+        browser.delegate = self
+        self.session = session
+        self.advertiser = advertiser
+        self.browser = browser
+        advertiser.startAdvertisingPeer()
+        browser.startBrowsingForPeers()
+    }
+
+    func stop() {
+        advertiser?.stopAdvertisingPeer()
+        browser?.stopBrowsingForPeers()
+        session?.disconnect()
+        started = false
+    }
+
+    func send(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let session else { return }
+        let message = ChatMessage(id: UUID(), sender: myPeer.displayName, text: trimmed, isMine: true)
+        messages.append(message)
+        if !session.connectedPeers.isEmpty, let data = try? JSONEncoder().encode(message) {
+            try? session.send(data, toPeers: session.connectedPeers, with: .reliable)
+        }
+    }
+}
+
+extension ChatService: MCSessionDelegate {
+    func session(_ session: MCSession, peer peerID: MCPeerID, didChange state: MCSessionState) {
+        DispatchQueue.main.async {
+            self.connectedNames = session.connectedPeers.map(\.displayName)
+        }
+    }
+
+    func session(_ session: MCSession, didReceive data: Data, fromPeer peerID: MCPeerID) {
+        guard let base = try? JSONDecoder().decode(ChatMessage.self, from: data) else { return }
+        let message = ChatMessage(id: base.id, sender: peerID.displayName, text: base.text, isMine: false)
+        DispatchQueue.main.async {
+            self.messages.append(message)
+        }
+    }
+
+    func session(_ session: MCSession, didReceive stream: InputStream, withName streamName: String, fromPeer peerID: MCPeerID) {}
+
+    func session(_ session: MCSession, didStartReceivingResourceWithName resourceName: String, fromPeer peerID: MCPeerID, with progress: Progress) {}
+
+    func session(_ session: MCSession, didFinishReceivingResourceWithName resourceName: String, fromPeer peerID: MCPeerID, at localURL: URL?, withError error: Error?) {}
+}
+
+extension ChatService: MCNearbyServiceAdvertiserDelegate {
+    func advertiser(_ advertiser: MCNearbyServiceAdvertiser, didReceiveInvitationFromPeer peerID: MCPeerID, invitationContext: [String: Any]?, invitationHandler: @escaping (Bool, MCSession?) -> Void) {
+        invitationHandler(true, session)
+    }
+}
+
+extension ChatService: MCNearbyServiceBrowserDelegate {
+    func browser(_ browser: MCNearbyServiceBrowser, foundPeer peerID: MCPeerID, withDiscoveryInfo info: [String: String]?) {
+        guard let session else { return }
+        browser.invitePeer(peerID, to: session, withContext: nil, timeout: 30)
+    }
+
+    func browser(_ browser: MCNearbyServiceBrowser, lostPeer peerID: MCPeerID) {}
+}
+
+struct P2PChatView: View {
+    static let quickReplies = ["Cześć! 👋", "Co słychać?", "Ok 👍", "Haha 😄", "Do zobaczenia!"]
+
+    @StateObject private var service = ChatService()
+    @State private var draft = ""
+
+    var body: some View {
+        VStack(spacing: 0) {
+            statusRow
+            messageList
+            quickChips
+            inputBar
+        }
+        .navigationTitle("Czat P2P")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { service.start() }
+        .onDisappear { service.stop() }
+    }
+
+    private var statusRow: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(service.connectedNames.isEmpty ? Color.orange : Color.green)
+                .frame(width: 9, height: 9)
+            Text(service.connectedNames.isEmpty
+                 ? "Szukam urządzeń w pobliżu (Wi-Fi / Bluetooth)…"
+                 : "Połączono: " + service.connectedNames.joined(separator: ", "))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer()
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(Color.primary.opacity(0.05))
+    }
+
+    private var messageList: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 8) {
+                    if service.messages.isEmpty {
+                        Text("Brak wiadomości.\nOtwórz Czat P2P na drugim urządzeniu obok (ta sama aplikacja Everything) i napisz coś! 💬")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.top, 48)
+                            .padding(.horizontal)
+                    }
+                    ForEach(service.messages) { message in
+                        bubble(message).id(message.id)
+                    }
+                }
+                .padding()
+            }
+            .onReceive(service.$messages) { list in
+                guard let last = list.last else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
+                }
+            }
+        }
+    }
+
+    private func bubble(_ message: ChatMessage) -> some View {
+        HStack {
+            if message.isMine { Spacer(minLength: 60) }
+            VStack(alignment: message.isMine ? .trailing : .leading, spacing: 2) {
+                if !message.isMine {
+                    Text(message.sender)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                Text(message.text)
+                    .font(.body)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(message.isMine ? Color.blue : Color.secondary.opacity(0.18),
+                                in: RoundedRectangle(cornerRadius: 16))
+                    .foregroundStyle(message.isMine ? Color.white : Color.primary)
+            }
+            if !message.isMine { Spacer(minLength: 60) }
+        }
+    }
+
+    private var quickChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Self.quickReplies, id: \.self) { chip in
+                    Button(chip) { service.send(chip) }
+                        .font(.footnote)
+                        .buttonStyle(.bordered)
+                        .tint(.blue)
+                }
+            }
+            .padding(.horizontal)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var inputBar: some View {
+        HStack(spacing: 10) {
+            TextField("Wiadomość…", text: $draft)
+                .textFieldStyle(.roundedBorder)
+                .submitLabel(.send)
+                .onSubmit(sendDraft)
+            Button {
+                sendDraft()
+            } label: {
+                Image(systemName: "paperplane.fill")
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.blue)
+            .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+        .padding()
+    }
+
+    private func sendDraft() {
+        service.send(draft)
+        draft = ""
     }
 }
