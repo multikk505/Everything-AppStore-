@@ -3726,9 +3726,17 @@ extension ChatService: MCNearbyServiceAdvertiserDelegate {
         invitationHandler(true, session)
     }
 
+    private func friendlyNetworkError(_ error: any Error) -> String {
+        let raw = error.localizedDescription
+        if raw.contains("-72008") {
+            return "Brak dostępu do sieci lokalnej. Sprawdź: Ustawienia → Prywatność i bezpieczeństwo → Sieć lokalna i włącz dostęp dla tej aplikacji. (W Swift Playgrounds to ograniczenie systemowe — po przenosinach do Xcode dodamy klucze Info.plist i będzie działać w 100%.)"
+        }
+        return "Nie udało się: \(raw)"
+    }
+
     func advertiser(_ advertiser: MCNearbyServiceAdvertiser, didNotStartAdvertisingPeer error: any Error) {
         DispatchQueue.main.async {
-            self.messages.append(ChatMessage(id: UUID(), sender: "System", text: "Nie udało się uruchomić ogłaszania: \(error.localizedDescription)", isMine: false))
+            self.messages.append(ChatMessage(id: UUID(), sender: "System", text: self.friendlyNetworkError(error), isMine: false))
         }
     }
 }
@@ -3743,7 +3751,7 @@ extension ChatService: MCNearbyServiceBrowserDelegate {
 
     func browser(_ browser: MCNearbyServiceBrowser, didNotStartBrowsingForPeers error: any Error) {
         DispatchQueue.main.async {
-            self.messages.append(ChatMessage(id: UUID(), sender: "System", text: "Nie udało się uruchomić wyszukiwania: \(error.localizedDescription)", isMine: false))
+            self.messages.append(ChatMessage(id: UUID(), sender: "System", text: self.friendlyNetworkError(error), isMine: false))
         }
     }
 }
