@@ -3725,6 +3725,12 @@ extension ChatService: MCNearbyServiceAdvertiserDelegate {
     func advertiser(_ advertiser: MCNearbyServiceAdvertiser, didReceiveInvitationFromPeer peerID: MCPeerID, withContext context: Data?, invitationHandler: @escaping (Bool, MCSession?) -> Void) {
         invitationHandler(true, session)
     }
+
+    func advertiser(_ advertiser: MCNearbyServiceAdvertiser, didNotStartAdvertisingPeer error: any Error) {
+        DispatchQueue.main.async {
+            self.messages.append(ChatMessage(id: UUID(), sender: "System", text: "Nie udało się uruchomić ogłaszania: \(error.localizedDescription)", isMine: false))
+        }
+    }
 }
 
 extension ChatService: MCNearbyServiceBrowserDelegate {
@@ -3734,6 +3740,12 @@ extension ChatService: MCNearbyServiceBrowserDelegate {
     }
 
     func browser(_ browser: MCNearbyServiceBrowser, lostPeer peerID: MCPeerID) {}
+
+    func browser(_ browser: MCNearbyServiceBrowser, didNotStartBrowsingForPeers error: any Error) {
+        DispatchQueue.main.async {
+            self.messages.append(ChatMessage(id: UUID(), sender: "System", text: "Nie udało się uruchomić wyszukiwania: \(error.localizedDescription)", isMine: false))
+        }
+    }
 }
 
 struct P2PChatView: View {
